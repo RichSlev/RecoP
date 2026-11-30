@@ -1,0 +1,40 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Non-circularity rules
+        run: pytest -q tests/test_rules.py
+        env:
+          MPLBACKEND: Agg
+      - name: Synthetic site, every step
+        run: python tests/run_synthetic_test.py
+        env:
+          MPLBACKEND: Agg
+          RECOP_FAST: "1"
+      - name: Keep the run log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-run-log-${{ matrix.python-version }}
+          path: tests/synthetic_site_data/run_log.txt
+          if-no-files-found: ignore

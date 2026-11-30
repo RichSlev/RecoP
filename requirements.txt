@@ -1,0 +1,10 @@
+# Tested with these (Nov 2026). pygam 0.12 is the version the published numbers come from.
+numpy>=2.0
+pandas>=2.2
+scipy
+pygam==0.12.0
+matplotlib
+scikit-learn      # only to read the FluxPulse classifier (step 09, optional)
+joblib            # same
+plotly            # optional: interactive whole-record plot (step 05)
+pytest            # tests

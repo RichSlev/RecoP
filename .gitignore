@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+outputs/
+data/
+*.pkl
+.spyproject/
+.ipynb_checkpoints/
+.pytest_cache/
+dev/
+tests/synthetic_site_data/
+*.egg-info/

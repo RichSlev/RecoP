@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "recop"
+version = "0.1.0"
+description = "Pulse-aware ecosystem respiration (R_eco(p) = B_mc + g(R) x f(t)) for eddy-covariance flux partitioning"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Richard Slevin"}, {name = "Vincent Odongo"}, {name = "Sonja Leitner"}, {name = "Lutz Merbold"}]
+requires-python = ">=3.10"
+dependencies = ["numpy>=2.0", "pandas>=2.2", "scipy", "pygam==0.12.0", "matplotlib"]
+
+[project.optional-dependencies]
+fluxpulse = ["scikit-learn", "joblib"]
+interactive = ["plotly"]
+test = ["pytest"]
+
+[project.urls]
+Repository = "https://github.com/RichSlev/RecoP"
+
+[tool.setuptools]
+packages = ["recop"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
