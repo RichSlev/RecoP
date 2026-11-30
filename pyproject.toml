@@ -9,7 +9,7 @@ description = "Pulse-aware ecosystem respiration (R_eco(p) = B_mc + g(R) x f(t))
 readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "Richard Slevin"}, {name = "Vincent Odongo"}, {name = "Sonja Leitner"}, {name = "Lutz Merbold"}]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = ["numpy>=2.0", "pandas>=2.2", "scipy", "pygam==0.12.0", "matplotlib"]
 
 [project.optional-dependencies]

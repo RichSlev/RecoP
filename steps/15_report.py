@@ -280,7 +280,7 @@ def main():
          (fig("figures/main/Fig5_detection_comparison.png", caps, "Fig5_detection_comparison")
           + fig("figures/appendix/FigS1_decay_comparison.png", caps, "FigS1_decay_comparison")
           + tbl(read_csv(TAB / "TableS1_decay_comparison.csv"))
-          + (f"<details><summary>Full comparison report (step 11)</summary><pre>{html.escape(fp_text.read_text(encoding="utf-8"))}</pre></details>"
+          + (f"<details><summary>Full comparison report (step 11)</summary><pre>{html.escape(fp_text.read_text(encoding='utf-8'))}</pre></details>"
              if fp_text.exists() else "")) if P.HAS_FLUXPULSE else "<p>Skipped: site_config.COMPARE_NGUYEN = False.</p>"),
         ("sens", "9. Sensitivity to the rain trigger (Appendix B)",
          fig("figures/appendix/FigB1_threshold_sensitivity.png", caps, "FigB1_threshold_sensitivity")
