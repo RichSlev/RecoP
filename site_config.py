@@ -23,7 +23,7 @@ SITE_NAME = "Kapiti, Kenya (semi-arid savanna)"
 # Folder that holds the site's data. RECOP_DATA_ROOT overrides it.
 DATA_ROOT = Path.home() / "ILRI" / "Partitioning" / "Kapiti-Reco"
 # Where results go (one sub-folder per site). RECOP_OUT overrides it.
-OUTPUT_DIR = DATA_ROOT / "outputs"
+OUTPUT_DIR = DATA_ROOT / "outputs_recop"
 
 # =============================================================================
 # 2. COMPARE WITH FLUXPULSE (Nguyen et al. 2025)?
