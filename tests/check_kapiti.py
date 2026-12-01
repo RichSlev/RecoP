@@ -1,5 +1,8 @@
 """
-check_kapiti.py - after a KE-Kpt run, check RecoP reproduces the ESA2026 numbers (the v4 model, Nov 2026).
+check_kapiti.py - after a KE-Kpt run, check RecoP reproduces the published numbers (the v4 model, Nov 2026).
+
+FluxPulse values are for the official FluxPulse rerun (tools/rerun_fluxpulse.py; FluxPulse commit 8f00ba1) scored in
+FluxPulse's own windows (sunrise-to-sunrise days), as from RecoP 1.0.0.
 
 Press F5 after run_all.py (site_config.py = KE-Kpt). Prints PASS / DIFFERS for each number.
 Reference: talks/esa2026 in RichSlev/birch-pulse-partitioning (pulse_gam_v4.py, table_v4.py, missed_total.py).
@@ -18,8 +21,8 @@ EXPECTED = {   # label: (value, tolerance)
     "Confirmed pulses": (14, 0),
     "Nightly R², Reichstein 2005, whole record": (0.670, 0.002),
     "Nightly R², Reichstein 2005, pulse windows": (0.204, 0.002),
-    "Nightly R², FluxPulse, whole record": (0.333, 0.002),
-    "Nightly R², FluxPulse, pulse windows": (-6.60, 0.01),
+    "Nightly R², FluxPulse, whole record": (0.584, 0.002),
+    "Nightly R², FluxPulse, pulse windows": (-2.105, 0.01),
     "Nightly R², R_eco(p), whole record": (0.764, 0.002),
     "Nightly R², R_eco(p), pulse windows": (0.616, 0.002),
     "Nightly R², R_eco(p) fully out-of-sample, whole record": (0.687, 0.002),

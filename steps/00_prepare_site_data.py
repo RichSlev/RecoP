@@ -6,9 +6,17 @@
                          site_config.RENAME applied. Values are copied unchanged (-9999 = missing).
   rain_half_hourly.csv   datetime + P_RAIN_1_1_1 (mm per half-hour) from the tower gauge
   site_data_check.txt    what was found: record length, missing data per column, rain total
+  input_provenance.json  the flux file used: name, size, SHA-256, rows, and any columns removed (below)
+
+Input guard: a FLUXNET file that has already been through FluxPulse carries FluxPulse's own columns (Time, Hour,
+Daily_EF, pulse_cluster, RECO_pulse, ...). None of them is a FLUXNET variable and the pipeline uses none of them;
+they are removed (and listed in site_data_check.txt), so only the FLUXNET columns go on. Duplicate timestamps with
+different values stop the run.
 
 Stops with a clear message if a required column is missing.
 """
+import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -28,9 +36,35 @@ REQUIRED = ["TIMESTAMP_START", "NEE_VUT_REF", "NEE_VUT_REF_QC", "NIGHT", "LE_COR
 OPTIONAL = {"RECO_NT_VUT_REF": "comparison with the standard night-time method",
             "GPP_DT_VUT_REF": "GPP light-response check (step 10)",
             "PPFD_IN": "GPP light-response check (step 10)",
-            "P_F": "ERA5 rain (gauge-gap fill option, rain support of FluxPulse windows)"}
+            "P_F": "ERA5 rain (gauge-gap fill option)",
+            "P_ERA": "ERA5 rain (rain support of FluxPulse windows)"}
 GAUGE_COL = "P_RAIN_1_1_1"
 MISSING = -9999
+# columns FluxPulse adds to a FLUXNET file (none exists in a FLUXNET FULLSET release)
+FLUXPULSE_COLUMNS = ["Time_full", "Time", "Hour", "Month", "Year", "DOY", "Time_adj", "Daily_EF", "pulse_cluster",
+                     "pulse_pred", "correction_factor", "RECO_pulse", "shifted", "next_shifted", "change_start",
+                     "change_end", "SOP", "EOP"]
+
+
+def strip_fluxpulse_columns(raw: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+    """Remove FluxPulse's own columns; stop on duplicate timestamps that carry different values."""
+    removed = [c for c in FLUXPULSE_COLUMNS if c in raw.columns]
+    df = raw.drop(columns=removed)
+    dup = df["TIMESTAMP_START"].duplicated(keep=False)
+    if dup.any():
+        if df[dup].drop_duplicates().duplicated("TIMESTAMP_START").any():
+            raise SystemExit(f"step 00: {int(dup.sum())} rows share a TIMESTAMP_START with different values "
+                             f"in {P.RAW_FLUX_CSV.name} - fix the flux file first.")
+        df = df.drop_duplicates()
+    return df, removed
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def auto_soil(df: pd.DataFrame) -> dict:
@@ -92,6 +126,8 @@ def main():
         raise SystemExit(f"step 00: flux file not found: {P.RAW_FLUX_CSV or f'no FLX_{P.SITE_ID}_*FULLSET_HH_*.csv'}"
                          f"\n(check site_config.DATA_ROOT and FLUX_FILE)")
     raw = pd.read_csv(P.RAW_FLUX_CSV)
+    n_raw, n_cols_raw = len(raw), raw.shape[1]
+    raw, removed = strip_fluxpulse_columns(raw)
     flux = standardise_flux(raw)
     miss = [c for c in REQUIRED if c not in flux]
     if miss:
@@ -102,9 +138,18 @@ def main():
     flux.to_csv(P.FLUXNET_CSV, index=False)
     rain.to_csv(P.GAUGE_CSV, index=False)
 
+    prov = {"flux_file": str(P.RAW_FLUX_CSV), "bytes": P.RAW_FLUX_CSV.stat().st_size, "sha256": sha256(P.RAW_FLUX_CSV),
+            "rows_in_file": n_raw, "columns_in_file": n_cols_raw, "rows_used": len(raw),
+            "fluxpulse_columns_removed": removed}
+    (P.SITE_DATA_DIR / "input_provenance.json").write_text(json.dumps(prov, indent=2), encoding="utf-8")
+
     ts = pd.to_datetime(flux["TIMESTAMP_START"].astype("int64").astype(str), format="%Y%m%d%H%M")
     lines = [f"Site {P.SITE_ID} - {P.SITE_NAME}",
              f"Flux file: {P.RAW_FLUX_CSV}",
+             f"  SHA-256 {prov['sha256']}",
+             *([f"  WARNING: this file has already been through FluxPulse; its columns {removed} were removed "
+                "(the FLUXNET columns are used unchanged). Use the original FLUXNET file if you have it."]
+               if removed else []),
              f"Record: {ts.min():%Y-%m-%d} to {ts.max():%Y-%m-%d}, {len(flux):,} half-hours",
              f"Rain: {np.nansum(rain[GAUGE_COL]):.0f} mm in total; {rain[GAUGE_COL].isna().mean():.1%} of half-hours missing",
              "", "Missing (-9999 or empty) per column used by the model:"]

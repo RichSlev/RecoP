@@ -38,6 +38,7 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from recop import paths as P  # noqa: E402
+from recop import fluxpulse as FP  # noqa: E402
 from recop import config as PC  # noqa: E402
 from recop import baseline as M  # noqa: E402
 
@@ -299,9 +300,8 @@ def main():
     flux = M.load_fluxnet(P.FLUXNET_CSV)
     fp = None
     if P.HAS_FLUXPULSE and P.FLUXPULSE_RECO_CSV.exists():
-        fp = pd.read_csv(P.FLUXPULSE_RECO_CSV, usecols=["TIMESTAMP_START", "RECO_pulse"], na_values=-9999)
-        fp["timestamp"] = pd.to_datetime(fp["TIMESTAMP_START"].astype("int64").astype(str), format="%Y%m%d%H%M")
-        fp = fp.drop_duplicates("timestamp")[["timestamp", "RECO_pulse"]]
+        idx = pd.DatetimeIndex(flux["timestamp"].drop_duplicates())
+        fp = FP.read_reco(idx).rename("RECO_pulse").rename_axis("timestamp").reset_index()
 
     log("=== PART 1: rain climatology ===")
     ev, clim = climatology(m01, flux)

@@ -44,6 +44,7 @@ from matplotlib.gridspec import GridSpec  # noqa: E402
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from recop import paths as P  # noqa: E402
+from recop import fluxpulse as FP  # noqa: E402
 from recop import baseline as M  # noqa: E402
 from recop.config import PATHS  # noqa: E402
 
@@ -582,9 +583,7 @@ def nightly_skill(reco, f, caps):
     series = {"R_eco(p), pulse unseen": "RECO_P_UNSEEN", "R_eco(p), fully out-of-sample": "RECO_P_CV",
               "Reichstein 2005": "RECO_NT_VUT_REF"}
     if P.HAS_FLUXPULSE and P.FLUXPULSE_RECO_CSV.exists():
-        fp = pd.read_csv(P.FLUXPULSE_RECO_CSV, usecols=["TIMESTAMP_START", "RECO_pulse"], na_values=-9999)
-        fp.index = pd.to_datetime(fp.TIMESTAMP_START.astype("int64").astype(str), format="%Y%m%d%H%M")
-        d["RECO_pulse"] = fp[~fp.index.duplicated()].RECO_pulse.reindex(d.index)
+        d["RECO_pulse"] = FP.read_reco(pd.DatetimeIndex(d.index))
         series["FluxPulse"] = "RECO_pulse"
     series = {k: v for k, v in series.items() if v in d}
     rows = (d[M.NIGHT] == 1) & (d[M.NEE_QC] == M.MEASURED_QC) & d[M.NEE].notna() & d[list(series.values())].notna().all(axis=1)
@@ -654,7 +653,7 @@ def main() -> None:
         text += [f"## {k}", v, ""]
     (FIG_DIR / "captions.md").write_text("\n".join(text), encoding="utf-8")
     (FIG_DIR / "captions.json").write_text(json.dumps(caps, indent=1, ensure_ascii=False), encoding="utf-8")
-    print(f"Saved figures/captions.md")
+    print("Saved figures/captions.md")
 
 
 if __name__ == "__main__":

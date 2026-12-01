@@ -8,17 +8,21 @@ the table for reference.
 
 Methods (rows)
   Reichstein 2005                  FLUXNET RECO_NT_VUT_REF (temperature-only); pulse windows = this method's
-  FluxPulse (Nguyen et al. 2025)   RECO_pulse, scored in FluxPulse's own SOP -> EOP windows
-                                   (only when site_config.COMPARE_NGUYEN = True and its files are set)
+  FluxPulse (Nguyen et al. 2025)   RECO_pulse, scored in FluxPulse's own windows (its day runs sunrise to sunrise;
+                                   recop.fluxpulse), only when site_config.COMPARE_NGUYEN = True and its files are set
   R_eco(p)                         RECO_P_UNSEEN: inside the windows each pulse predicted WITHOUT that pulse; the
                                    baseline (in-sample) outside them
   R_eco(p), fully out-of-sample    RECO_P_CV: as above, but outside the windows the baseline with 10-day blocks
                                    left out
 Columns: whole record and pulse windows.
 
+Same-nights table: every method on the same half-hours (where all of them exist), in the whole record, in this
+method's windows and in FluxPulse's windows, so the methods are compared on identical nights.
+
 Writes <outputs>/<site>/skill/:
-  skill_nightly.csv     every method: nightly R², RMSE, nights; half-hourly R², half-hours; whole record and windows
-  skill_nightly.png     the two nightly R² columns as bars
+  skill_nightly.csv       every method: nightly R², RMSE, nights; half-hourly R², half-hours; whole record and windows
+  skill_same_nights.csv   every method on the same half-hours: nightly R², RMSE, nights, mean measured, mean modelled
+  skill_nightly.png       the two nightly R² columns as bars
 """
 import sys
 from pathlib import Path
@@ -49,12 +53,31 @@ def load():
     return f
 
 
+def same_nights(f: pd.DataFrame, methods, fpw) -> pd.DataFrame:
+    """Every method on the half-hours where all of them and the measurement exist."""
+    cols = [c for _, c, _ in methods]
+    common = f["nee_measured"].notna() & f[cols].notna().all(axis=1)
+    subsets = [("whole record", common), ("this method's windows", common & f["in_win"])]
+    if fpw is not None:
+        subsets.append(("FluxPulse windows", common & fpw.reindex(f.index).fillna(False).astype(bool)))
+    rows = []
+    for sname, m in subsets:
+        for lab, c, _ in methods:
+            d = f.loc[m, ["nee_measured", c, "night_key"]]
+            g = d.groupby("night_key").agg(o=("nee_measured", "mean"), p=(c, "mean"), n=("nee_measured", "size"))
+            g = g[g["n"] >= MIN_NIGHT_N]
+            r2, rmse, n = score(g["o"].to_numpy(float), g["p"].to_numpy(float))
+            rows.append({"subset": sname, "method": lab, "column": c, "R2 nightly": r2, "RMSE nightly": rmse,
+                         "nights": n, "mean measured": g["o"].mean(), "mean modelled": g["p"].mean()})
+    return pd.DataFrame(rows)
+
+
 def main():
     banner("Step 6: skill on measured night-time respiration (nightly means)")
     PATHS["skill_dir"].mkdir(parents=True, exist_ok=True)
     f = load()
     ours = f["in_win"]
-    fpw = fluxpulse_windows(f.index) if P.HAS_FLUXPULSE else None
+    fpw = fluxpulse_windows(f.index, f[M.NIGHT]) if P.HAS_FLUXPULSE else None
     methods = [("Reichstein 2005 (RECO_NT_VUT_REF)", "RECO_NT_VUT_REF", ours),
                ("FluxPulse (Nguyen et al., 2025)", "fluxpulse", fpw if fpw is not None else ours),
                ("R_eco(p)", "RECO_P_UNSEEN", ours),
@@ -84,6 +107,11 @@ def main():
     for _, r in t.iterrows():
         print(f"  {r['method']:<36} {r['R2 nightly whole record']:7.3f} | {r['R2 nightly pulse windows']:7.3f}"
               f"   ({int(r['nights whole record'])} | {int(r['nights pulse windows'])} nights)")
+
+    same = same_nights(f, methods, fpw)
+    same.to_csv(PATHS["skill_dir"] / "skill_same_nights.csv", index=False)
+    print("\nEvery method on the same half-hours (nightly means):")
+    print(same.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
 
     apply_style(1.2)
     fig, ax = plt.subplots(figsize=(17 / 2.54, 7 / 2.54))

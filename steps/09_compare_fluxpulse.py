@@ -1,53 +1,27 @@
 # ================================================================
-# COMPARE: the R_eco(p) pulse-aware method (steps 01-05) vs Nguyen et
-# al.'s RF-classifier + exponential-decay bias correction.
+# Step 09 - compare R_eco(p) with FluxPulse (Nguyen et al., 2025).
 #
-# Pipeline step 9. Requires Nguyen et al.'s own script (a
-# third-party research script, not redistributed here - obtain it and
-# its pre-trained RF classifier pickle separately) to have been run
-# first, via nguyen_rf_compat_loader.py's compatibility shim if your
-# scikit-learn is newer than the one the classifier was pickled with
-# (see that file's docstring for why a shim is needed at all). Expects
-# its outputs (KE_kpt.csv, Nguyen_FluxPulse_Test01.csv,
-# Nguyen-df_pulse_test.csv) one directory above this folder, alongside
-# the FLUXNET source data - see DATA_DIR below and this repo's README.
+# FluxPulse is not run here. Its outputs for the site come from the official notebook, run unchanged by
+# tools/rerun_fluxpulse.py, and are named in site_config.FLUXPULSE. They are read through recop.fluxpulse, which
+# applies FluxPulse's own window rule (its day runs from sunrise to sunrise).
 #
-# Five parts:
-#   A.  NEW (reviewer point C2 and the whole-record R2 gap): whole-record
-#       comparison on ONE common set of nighttime half-hours, for
-#         - FLUXNET RECO_NT_VUT_REF (standard temperature-only partitioning)
+#   A.  Whole-record comparison on ONE common set of measured (QC 0) nighttime half-hours, for
+#         - FLUXNET RECO_NT_VUT_REF (temperature-only partitioning)
 #         - FluxPulse RECO_pulse
-#         - baseline GAM alone, in-sample, 10-day blocks left out, leave-one-year-out
+#         - baseline GAM alone, in-sample and with 10-day blocks left out
 #         - R_eco(p), in-sample, pulse unseen, and fully out-of-sample (10-day blocks + pulse left out)
-#       scored on MEASURED night NEE only (QC 0)
-#       split into all nights / inside our pulse windows / outside them /
-#       inside FluxPulse windows, with day-block bootstrap 95% CIs for the
-#       key differences, and a breakdown of every evaluated half-hour that
-#       is in neither training set.
-#   C. Pulse-set comparison - which pulses do the two methods agree on
-#      (overlapping windows), which did Nguyen's RF flag that the
-#      P/ET-only detector didn't, and which did the P/ET-only detector
-#      confirm that Nguyen's RF missed.
-#   B1. Nighttime-NEE residual comparison (the assumption-light ground-
-#      truth proxy, same logic used throughout this project) - overall,
-#      and specifically on the overlapping pulses.
-#   B2. Per-pulse shape comparison for the overlapping pulses - a
-#      multi-panel plot of NEE vs both Reco estimates over time, so the
-#      rise/decay shape (not just aggregate error) can be compared
-#      directly.
-#   D.  Disjoint-pulse investigation - for pulses Nguyen's RF flagged
-#      that the P/ET detector didn't confirm, checks whether there was
-#      any measurable rain there at all and whether nighttime NEE is
-#      actually elevated above the non-pulse baseline; for pulses the
-#      P/ET detector confirmed that Nguyen's RF didn't flag, checks how
-#      confident the RF's miss was (vote fraction across all 100 trees).
+#       split into all nights / inside our pulse windows / outside them / inside FluxPulse windows, with
+#       day-block bootstrap 95% CIs for the key differences, and a breakdown of every evaluated half-hour
+#       that is in neither training set.
+#   C.  Pulse-set comparison - which pulses the two methods agree on (overlapping windows), which FluxPulse
+#       flagged that the rain + ET detector did not, and the reverse.
+#   B1. Nighttime-NEE residuals, overall and on the overlapping pulses.
+#   B2. Per-pulse shape plot for the overlapping pulses.
+#   D.  FluxPulse-only windows: was there rain, and does nighttime NEE run above the baseline there?
+#       Our-only pulses: how close was FluxPulse's classifier (vote fraction of its trees)?
 #
-# Note the two methods' pulse detection is NOT on equal footing: Nguyen's
-# RF classifier is trained on features that include RECO_NT_VUT_REF,
-# NEE_VUT_REF, Initial_NEE, Mean_NEE - i.e. it uses the flux data itself
-# to decide what counts as a pulse. The P/ET-only detector never reads
-# NEE to confirm a candidate. That asymmetry is exactly why part C
-# matters - it's reported plainly, not adjusted for.
+# The two detectors are not on equal footing: FluxPulse's classifier uses the flux data itself (RECO_NT_VUT_REF,
+# NEE_VUT_REF and NEE-derived features); the rain + ET detector never reads NEE. Part C reports this plainly.
 # ================================================================
 
 import sys
@@ -61,15 +35,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from recop.config import (FLUXNET_FILE, PATHS, NGUYEN_SOP_EOP_CSV, NGUYEN_RECO_CSV,  # noqa: E402
                              NGUYEN_DF_PULSE_CSV, banner)
 from recop.fluxpulse_rf import load_compat  # noqa: E402
+from recop import fluxpulse as FP  # noqa: E402
+from recop import paths as P  # noqa: E402
 
+P.require_fluxpulse("step 09")   # stops cleanly when site_config.FLUXPULSE is None
 SLEVIN_PULSES_CSV = PATHS["pulses_csv"]          # step 1
 UNCONFIRMED_CSV = PATHS["unconfirmed_csv"]       # step 1
-from pathlib import Path  # patched
-SCRIPT_DIR = Path(__file__).resolve().parent  # patched
-import sys as _sys; _sys.path.insert(0, str(SCRIPT_DIR.resolve().parent))
-from recop import paths as P  # all data/output paths (site_config.py)
-P.require_fluxpulse("step 09")   # stops cleanly when site_config.FLUXPULSE is None
-NGUYEN_RF_MODEL = P.FLUXPULSE_RF_MODEL  # wherever you keep Nguyen's pickle
+NGUYEN_RF_MODEL = P.FLUXPULSE_RF_MODEL           # FluxPulse's classifier (optional, part D2)
 BASELINE_RECO_CSV = PATHS["baseline_csv"]        # step 4
 BLENDED_CSV = PATHS["reco_p_csv"]               # step 5
 
@@ -109,10 +81,8 @@ RF_FEATURE_SELECT = ["Month", "RECO_NT_VUT_REF", "NEE_VUT_REF", "Daily_EF", "P_E
 
 
 def index_ef(x: pd.DataFrame) -> pd.DataFrame:
-    """Verbatim from Nguyen_Script.py - reconstructs the Initial_EF /
-    Pre_pulse_EF features the RF classifier was trained on (not saved
-    in Nguyen-df_pulse_test.csv, so recomputed here to check RF
-    confidence at specific dates)."""
+    """Index_EF() of the FluxPulse notebook, unchanged: rebuilds the Initial_EF / Pre_pulse_EF features of
+    FluxPulse's classifier (not saved in its df_pulse output), to check its confidence at given dates."""
     x = x.copy()
     x["Time"] = pd.to_datetime(x["Time"]).dt.floor("D")
     daily_mean = x.groupby("Time")["Daily_EF"].mean().reset_index()
@@ -126,8 +96,7 @@ def index_ef(x: pd.DataFrame) -> pd.DataFrame:
 
 
 def change_nee(x: pd.DataFrame) -> pd.DataFrame:
-    """Verbatim from Nguyen_Script.py - reconstructs Initial_NEE /
-    Pre_pulse_NEE / Mean_NEE."""
+    """change_NEE() of the FluxPulse notebook, unchanged: rebuilds Initial_NEE / Pre_pulse_NEE / Mean_NEE."""
     x = x.copy()
     daily_mean = x.groupby("Time")["NEE_VUT_REF"].mean().reset_index()
     daily_mean.set_index("Time", inplace=True)
@@ -300,11 +269,16 @@ def main():
     slevin = slevin.rename(columns={"pulse_active_start": "start", "pulse_active_end": "end"})
     print(f"  {len(slevin)} confirmed pulses.")
 
-    print(f"Loading Nguyen pulses from {NGUYEN_SOP_EOP_CSV} ...")
-    nguyen = pd.read_csv(NGUYEN_SOP_EOP_CSV, parse_dates=["SOP", "EOP"])
-    nguyen = nguyen.rename(columns={"SOP": "start", "EOP": "end"}).reset_index().rename(columns={"index": "nguyen_id"})
-    nguyen["nguyen_id"] = nguyen["nguyen_id"] + 1
-    print(f"  {len(nguyen)} RF-detected pulses.")
+    flux = pd.read_csv(FLUXNET_FILE, usecols=["TIMESTAMP_START", "NEE_VUT_REF", "NEE_VUT_REF_QC", "NIGHT"],
+                       na_values=MISSING_VALUE_SENTINEL)
+    flux["TIMESTAMP_START"] = pd.to_datetime(flux["TIMESTAMP_START"].astype("int64").astype(str), format="%Y%m%d%H%M")
+    flux = flux.drop_duplicates("TIMESTAMP_START").sort_values("TIMESTAMP_START").reset_index(drop=True)
+    tsi = pd.DatetimeIndex(flux["TIMESTAMP_START"])
+    night_s = pd.Series(flux["NIGHT"].to_numpy(), index=tsi)
+
+    print(f"Loading FluxPulse windows from {NGUYEN_SOP_EOP_CSV} (FluxPulse days run sunrise to sunrise) ...")
+    nguyen = FP.window_table(tsi, night_s).rename(columns={"fp_id": "nguyen_id"})
+    print(f"  {len(nguyen)} FluxPulse windows.")
 
     # ============================================================
     # C. PULSE-SET COMPARISON
@@ -354,11 +328,9 @@ def main():
     print("Loading Reco series for both methods")
     print("=" * 70)
 
-    print(f"  {NGUYEN_RECO_CSV.name} ...")
-    ngu = pd.read_csv(NGUYEN_RECO_CSV,
-                       usecols=["TIMESTAMP_START", "RECO_pulse", "NEE_VUT_REF", "NEE_VUT_REF_QC", "NIGHT"],
-                       na_values=MISSING_VALUE_SENTINEL)
-    ngu["TIMESTAMP_START"] = pd.to_datetime(ngu["TIMESTAMP_START"], format="%Y%m%d%H%M")
+    print(f"  {NGUYEN_RECO_CSV.name} (RECO_pulse) ...")
+    ngu = flux.copy()
+    ngu["RECO_pulse"] = FP.read_reco(tsi).to_numpy()
 
     print(f"  {BLENDED_CSV.name} ...")
     slv_want = ["TIMESTAMP_START", "RECO_P", "RECO_P_UNSEEN", "RECO_P_CV", "RECO_BASE", "RECO_BASE_CV",
@@ -380,9 +352,7 @@ def main():
     in_slevin_pulse = pd.Series(False, index=df.index)
     for _, r in slevin.iterrows():
         in_slevin_pulse |= (ts >= r["start"]) & (ts <= r["end"])
-    in_nguyen_pulse = pd.Series(False, index=df.index)
-    for _, r in nguyen.iterrows():
-        in_nguyen_pulse |= (ts >= r["start"]) & (ts <= r["end"])
+    in_nguyen_pulse = pd.Series(FP.window_mask(tsi, night_s).to_numpy(), index=df.index)
 
     whole_record_comparison(df, night_good, in_slevin_pulse, in_nguyen_pulse)
 

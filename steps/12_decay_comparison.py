@@ -30,7 +30,8 @@ Outputs (<ROOT>/outputs/decay_tweaks/):
   decay_onset_clear_response.csv, decay_onset_group_tests.csv, decay_fit_by_group.csv, decay_tweaks_report.txt
 
 Reads only: the FLUXNET file, step 01's pulse_events.csv, the FluxPulse windows. Changes nothing else.
-Run: F5 in Spyder (after step 01), or via run_pipeline.py.
+FluxPulse windows follow FluxPulse's own day rule (sunrise to sunrise; recop.fluxpulse): a window starts at its first
+half-hour, not at midnight of its SOP date. Run after step 11 (run_all.py runs it).
 """
 from __future__ import annotations
 
@@ -47,6 +48,7 @@ sys.path.insert(0, str(SCRIPT_DIR.parent))
 from recop import paths as P  # noqa: E402
 P.require_fluxpulse("step 12")   # stops cleanly when site_config.FLUXPULSE is None
 import recop.config  # noqa: E402,F401  sets P.OUT_DIR for the active variant (CWD_GAP_FILL)
+from recop import fluxpulse as FP  # noqa: E402
 
 # =============================================================================
 # SETTINGS
@@ -81,7 +83,7 @@ def model(x, a, b):
 # =============================================================================
 # DATA
 # =============================================================================
-log(f"STEP 09 - decay comparison, tweaked step by step   ROOT = {P.ROOT}\noutputs -> {OUT}\n")
+log(f"STEP 12 - decay comparison, tweaked step by step   ROOT = {P.ROOT}\noutputs -> {OUT}\n")
 flux = pd.read_csv(P.FLUXNET_CSV, usecols=["TIMESTAMP_START", "NEE_VUT_REF", "NEE_VUT_REF_QC", "NIGHT"], na_values=-9999)
 flux["ts"] = pd.to_datetime(flux["TIMESTAMP_START"].astype("int64").astype(str), format="%Y%m%d%H%M")
 flux = flux.drop_duplicates("ts").set_index("ts").sort_index()
@@ -97,14 +99,17 @@ if pulses_csv is None:
 slv = pd.read_csv(pulses_csv)
 for c in ["onset", "pulse_active_start", "pulse_active_end"]:
     slv[c] = pd.to_datetime(slv[c])
-fp = pd.read_csv(P.FLUXPULSE_WINDOWS_CSV)
-fp["SOP"], fp["EOP"] = pd.to_datetime(fp["SOP"]), pd.to_datetime(fp["EOP"])
+fp = FP.window_table(flux.index, flux["NIGHT"])     # fp_id, SOP, EOP (dates), start, end (half-hours)
 
+# cal_start / cal_days: the calendar days of the original composite (Nguyen et al.'s script); unchanged for this study
 WINDOWS = {
     "slevin": pd.DataFrame({"sop": slv["pulse_active_start"], "eop": slv["pulse_active_end"], "onset": slv["onset"],
-                            "end": slv["pulse_active_end"] + pd.Timedelta(minutes=30)}),
-    "fluxpulse": pd.DataFrame({"sop": fp["SOP"], "eop": fp["EOP"], "onset": fp["SOP"],
-                               "end": fp["EOP"] + pd.Timedelta(days=1)}),
+                            "end": slv["pulse_active_end"] + pd.Timedelta(minutes=30),
+                            "cal_start": slv["pulse_active_start"],
+                            "cal_days": (slv["pulse_active_end"] - slv["pulse_active_start"]).dt.days + 1}),
+    "fluxpulse": pd.DataFrame({"sop": fp["start"], "eop": fp["end"] - pd.Timedelta(minutes=30), "onset": fp["start"],
+                               "end": fp["end"], "cal_start": fp["SOP"],
+                               "cal_days": (fp["EOP"] - fp["SOP"]).dt.days + 1}),
 }
 log(f"this study: {len(WINDOWS['slevin'])} pulses; FluxPulse: {len(WINDOWS['fluxpulse'])} windows")
 
@@ -125,8 +130,8 @@ def pulse_matrix(method: str, night: bool, baseline: bool, periods24: bool = Fal
             k = ((seg.index - w["sop"]) // pd.Timedelta(hours=24)).astype(int)
             vals = seg.groupby(k).mean().reindex(range(n)).to_numpy(float)
         else:
-            n_days = (w["eop"] - w["sop"]).days + 1
-            vals = np.array([daily.get(d, np.nan) for d in pd.date_range(start=w["sop"], periods=n_days).date], float)
+            vals = np.array([daily.get(d, np.nan) for d in
+                             pd.date_range(start=w["cal_start"], periods=int(w["cal_days"])).date], float)
         if baseline:
             pre = nee_night.loc[w["onset"] - pd.Timedelta(hours=PRE_EVENT_HOURS):w["onset"] - pd.Timedelta(minutes=30)]
             vals = vals - pre.mean() if pre.count() >= MIN_BASELINE_OBS else np.full_like(vals, np.nan)
@@ -274,8 +279,7 @@ if pairs_csv.exists():
     from scipy.stats import wilcoxon
     pairs = pd.read_csv(pairs_csv)
     slv_row = {pid: i for i, pid in enumerate(slv["pulse_id"])}
-    fp_order = fp["SOP"].sort_values().index                      # step 11 numbers FluxPulse windows by SOP order
-    fp_row = {k + 1: int(np.where(fp.index == idx)[0][0]) for k, idx in enumerate(fp_order)}
+    fp_row = {int(i): k for k, i in enumerate(fp["fp_id"])}       # fp_id (step 11) -> row of the FluxPulse matrix
     rows_p = []
     for label, days in (("first 24 h", ONSET_DAYS[:1]), ("first 48 h (mean)", ONSET_DAYS)):
         cols = [d - 1 for d in days]

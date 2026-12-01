@@ -9,3 +9,5 @@ data/
 dev/
 tests/synthetic_site_data/
 *.egg-info/
+tests/fluxpulse_check_output*/
+fluxpulse_rerun/

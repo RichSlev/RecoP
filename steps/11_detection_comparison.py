@@ -15,7 +15,8 @@ PART A  Figure S(a) - decay curves, replicating Nguyen et al.'s composite algori
             difference between them;
           - the manuscript's original fits (day 10 and day 8 caps, no bootstrap) are reported for reference.
 PART B  Detection agreement - which pulses each method finds, matched by overlapping windows;
-        rain support (tower gauge and ERA5) for every unmatched window; timeline figure.
+        rain support (tower gauge and ERA5, FLUXNET P_ERA) for every unmatched window; timeline figure.
+        FluxPulse windows follow FluxPulse's own day rule (sunrise to sunrise; recop.fluxpulse).
 PART C  Paired comparison of matched events (same rain event found by both methods):
           start relative to rain onset, duration, peak nighttime NEE, cumulative excess CO2 above the
           pre-event baseline. Wilcoxon signed-rank test per measure.
@@ -28,7 +29,7 @@ FIGURES (drawn at 17 cm print width; PNG at 600 dpi + PDF with editable text):
   Figure_S_decay_and_excess      (a) decay replication + % of pulses contributing, (b) excess CO2 per shared event
   Captions for both, with the numbers filled in: Figure_3_caption_draft.txt
 
-Run: F5 in Spyder (after steps 01-09 have run), or via run_pipeline.py.
+Run after steps 01-09 (run_all.py runs it).
 """
 from __future__ import annotations
 
@@ -46,13 +47,13 @@ sys.path.insert(0, str(SCRIPT_DIR.parent))
 from recop import paths as P  # noqa: E402
 P.require_fluxpulse("step 11")   # stops cleanly when site_config.FLUXPULSE is None
 import recop.config  # noqa: E402,F401  sets P.OUT_DIR for the active variant (CWD_GAP_FILL)
+from recop import fluxpulse as FP  # noqa: E402
 
 # =============================================================================
 # SETTINGS
 # =============================================================================
 CAP_MIN_FRACTION = 0.70      # fit decay only while >= 70% of each method's pulses contribute
 MANUSCRIPT_CAPS = (10, 8)    # caps used by the original Fig. 3 script
-MANUSCRIPT_B = {"this study": 0.226, "FluxPulse": 0.119}
 N_BOOT = 2000
 SEED = 42
 TRIGGER_MM = 5.0             # rain trigger used by step 01 (6 h gauge sum)
@@ -94,8 +95,8 @@ def run_analysis():
     # =============================================================================
     # LOAD
     # =============================================================================
-    log(f"STEP 08 - detection comparison   ROOT = {P.ROOT}\noutputs -> {OUT}\n")
-    fx_cols = ["TIMESTAMP_START", "NEE_VUT_REF", "NEE_VUT_REF_QC", "NIGHT", "P_F", "RECO_NT_VUT_REF"]
+    log(f"STEP 11 - detection comparison   ROOT = {P.ROOT}\noutputs -> {OUT}\n")
+    fx_cols = ["TIMESTAMP_START", "NEE_VUT_REF", "NEE_VUT_REF_QC", "NIGHT", "P_ERA", "P_F", "RECO_NT_VUT_REF"]
     flux = pd.read_csv(P.FLUXNET_CSV, usecols=lambda c: c in fx_cols, na_values=-9999)
     flux["ts"] = parse_ts(flux["TIMESTAMP_START"])
     flux = flux.drop_duplicates("ts").set_index("ts").sort_index()
@@ -107,7 +108,7 @@ def run_analysis():
     rain = gauge.drop_duplicates("datetime").set_index("datetime")["P_RAIN_1_1_1"].sort_index()
     rain = rain.reindex(flux.index)                      # NaN = no gauge reading
     rain6 = rain.fillna(0).rolling("6h").sum()
-    era5 = flux["P_F"] if "P_F" in flux else pd.Series(np.nan, index=flux.index)
+    era5 = flux["P_ERA"] if "P_ERA" in flux else flux["P_F"] if "P_F" in flux else pd.Series(np.nan, index=flux.index)
     era5_6 = era5.fillna(0).rolling("6h").sum()
 
     pulses_csv = next(iter(sorted(P.OUT_DIR.rglob("precip_et_pulse_outputs_fluxnet_gauge/pulse_events.csv"))), None)
@@ -117,18 +118,16 @@ def run_analysis():
     for c in ["onset", "offset", "pulse_active_start", "pulse_active_end"]:
         if c in slv:
             slv[c] = pd.to_datetime(slv[c])
-    fp = pd.read_csv(P.FLUXPULSE_WINDOWS_CSV)
-    fp["SOP"], fp["EOP"] = pd.to_datetime(fp["SOP"]), pd.to_datetime(fp["EOP"])
-    fp = fp.sort_values("SOP").reset_index(drop=True)
-    fp["fp_id"] = np.arange(1, len(fp) + 1)
+    fp = FP.window_table(flux.index, flux["NIGHT"])      # fp_id, SOP, EOP (dates), start, end (half-hours)
 
-    # windows: [start, end)  - ours end at the last half-hour + 30 min; FluxPulse SOP..EOP dates inclusive
+    # windows: [start, end)  - ours end at the last half-hour + 30 min; FluxPulse: its first half-hour to its last
+    # half-hour + 30 min (FluxPulse days run sunrise to sunrise)
     W = pd.concat([
         pd.DataFrame({"method": "slevin", "id": slv["pulse_id"], "start": slv["pulse_active_start"],
                       "end": slv["pulse_active_end"] + pd.Timedelta(minutes=30), "rain_onset": slv["onset"],
                       "sop_for_envelope": slv["pulse_active_start"], "eop_for_envelope": slv["pulse_active_end"]}),
-        pd.DataFrame({"method": "fluxpulse", "id": fp["fp_id"], "start": fp["SOP"],
-                      "end": fp["EOP"] + pd.Timedelta(days=1), "rain_onset": pd.NaT,
+        pd.DataFrame({"method": "fluxpulse", "id": fp["fp_id"], "start": fp["start"],
+                      "end": fp["end"], "rain_onset": pd.NaT,
                       "sop_for_envelope": fp["SOP"], "eop_for_envelope": fp["EOP"]}),
     ], ignore_index=True)
     log(f"windows: this study {int((W.method == 'slevin').sum())}, FluxPulse {int((W.method == 'fluxpulse').sum())}")
@@ -145,10 +144,9 @@ def run_analysis():
     reco = pd.concat([
         read_series(P.OUT_DIR / "reco_p.csv", ["RECO_P"]),
         read_series(P.OUT_DIR / "reco_baseline.csv", ["RECO_BASE", "RECO_NO_PULSE"]),
-        read_series(P.FLUXPULSE_RECO_CSV, ["RECO_pulse", FP_BASE_COL]).add_prefix("FP_"),
     ], axis=1)
-    if f"FP_{FP_BASE_COL}" not in reco or reco[f"FP_{FP_BASE_COL}"].isna().all():
-        reco[f"FP_{FP_BASE_COL}"] = flux.get(FP_BASE_COL, np.nan)
+    reco["FP_RECO_pulse"] = FP.read_reco(flux.index)
+    reco[f"FP_{FP_BASE_COL}"] = flux.get(FP_BASE_COL, np.nan)   # FluxPulse's non-pulse Reco = FLUXNET RECO_NT
     reco["FLUXNET_RECO_NT_VUT_REF"] = flux.get("RECO_NT_VUT_REF", np.nan)
 
     # =============================================================================
@@ -205,8 +203,7 @@ def run_analysis():
     for cap in MANUSCRIPT_CAPS:
         a_s, b_s = fit_env(ENV["slevin"], cap)
         a_f, b_f = fit_env(ENV["fluxpulse"], cap)
-        orig_rows.append({"cap_day": cap, "b_this_study": round(b_s, 3), "b_FluxPulse": round(b_f, 3),
-                          "matches_manuscript_0.226_0.119": bool(abs(b_s - 0.226) < 0.002 and abs(b_f - 0.119) < 0.002)})
+        orig_rows.append({"cap_day": cap, "b_this_study": round(b_s, 3), "b_FluxPulse": round(b_f, 3)})
     log(pd.DataFrame(orig_rows).to_string(index=False))
 
     sens_rows = []
@@ -305,7 +302,7 @@ def run_analysis():
     unm = W[~W.matched][["method", "id", "start", "end", "month", "gauge_max_6h_mm", "gauge_total_mm", "gauge_missing_pct",
                          "era5_max_6h_mm", "rain_status"]]
     unm.assign(method=unm.method.map(LABEL)).to_csv(OUT / "unmatched_windows_rain_support.csv", index=False)
-    log("\nUnmatched windows and their rain support (gauge = tower rain gauge; ERA5 = FLUXNET P_F):")
+    log("\nUnmatched windows and their rain support (gauge = tower rain gauge; ERA5 = FLUXNET P_ERA):")
     log(unm.assign(method=unm.method.map(LABEL)).to_string(index=False))
     log("\nRain status of unmatched FluxPulse windows:")
     log(W[(W.method == "fluxpulse") & ~W.matched]["rain_status"].value_counts().to_string())
@@ -403,7 +400,7 @@ def run_analysis():
         ann["pulse_share_FluxPulse_pct"] = (ann["FP_RECO_pulse"] - ann[f"FP_{FP_BASE_COL}"]) / ann["FP_RECO_pulse"] * 100
     ann.index.name = "year"
     ann.to_csv(OUT / "annual_reco_by_method.csv")
-    log(f"\nAnnual Reco (g C m-2, summed over half-hours where all series exist; coverage = % of the year):")
+    log("\nAnnual Reco (g C m-2, summed over half-hours where all series exist; coverage = % of the year):")
     log(ann.round(1).to_string())
 
     # =============================================================================

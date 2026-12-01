@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "recop"
-version = "0.1.0"
+version = "1.0.0"
 description = "Pulse-aware ecosystem respiration (R_eco(p) = B_mc + g(R) x f(t)) for eddy-covariance flux partitioning"
 readme = "README.md"
 license = {text = "MIT"}

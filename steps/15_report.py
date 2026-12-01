@@ -30,6 +30,7 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from recop import paths as P  # noqa: E402
+from recop import fluxpulse as FP  # noqa: E402
 from recop import baseline as M  # noqa: E402
 from recop.config import CWD_GAP_FILL, PATHS  # noqa: E402
 from recop import __version__  # noqa: E402
@@ -126,9 +127,7 @@ def skill_table(reco, flux):
               "Baseline only, in-sample": "RECO_BASE", "Baseline only, out-of-sample": "RECO_BASE_CV",
               "Reichstein 2005 (RECO_NT_VUT_REF)": "RECO_NT_VUT_REF"}
     if P.HAS_FLUXPULSE and P.FLUXPULSE_RECO_CSV.exists():
-        fp = pd.read_csv(P.FLUXPULSE_RECO_CSV, usecols=["TIMESTAMP_START", "RECO_pulse"], na_values=-9999)
-        fp.index = pd.to_datetime(fp.TIMESTAMP_START.astype("int64").astype(str), format="%Y%m%d%H%M")
-        d["RECO_pulse"] = fp[~fp.index.duplicated()].RECO_pulse.reindex(d.index)
+        d["RECO_pulse"] = FP.read_reco(pd.DatetimeIndex(d.index))
         series["FluxPulse (Nguyen et al., 2025)"] = "RECO_pulse"
     series = {k: v for k, v in series.items() if d[v].notna().any()}
     d = d.reset_index().rename(columns={"TIMESTAMP_START": "timestamp"})
@@ -189,6 +188,50 @@ def git_commit():
         return "unknown"
 
 
+def _records(df):
+    if df is None:
+        return None
+    return json.loads(df.to_json(orient="records", date_format="iso", force_ascii=False))
+
+
+def write_numbers(t1, t2, t3, t4, t4b, t5, sk, mcs, pj, bj):
+    """manuscript_numbers.json: every number the paper quotes, from this run, keyed by where it is used."""
+    mc = PATHS["carbon_dir"]
+    mcmp = OUT / "method_comparison"
+    prov = P.SITE_DATA_DIR / "input_provenance.json"
+    nums = {
+        "run": {"site": P.SITE_ID, "recop_version": __version__, "commit": git_commit(),
+                "python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__,
+                "created": f"{pd.Timestamp.now():%Y-%m-%d %H:%M}", "CWD_GAP_FILL": CWD_GAP_FILL,
+                "flux_input": json.loads(prov.read_text(encoding="utf-8")) if prov.exists() else None,
+                "fluxpulse_files": {k: str(v) for k, v in (("reco_csv", P.FLUXPULSE_RECO_CSV),
+                                                           ("windows_csv", P.FLUXPULSE_WINDOWS_CSV))}
+                if P.HAS_FLUXPULSE else None},
+        "Results 3.1 detection: Table (funnel)": _records(t2),
+        "Results 3.1 detection: Table 1 pulses": _records(t1),
+        "Results 3.2 model fit: Table 3": _records(t3),
+        "Results 3.2 model fit: baseline metrics": bj,
+        "Results 3.2 model fit: pulse-term metrics": pj,
+        "Results 3.2 model fit: per pulse (Table 5)": _records(t5),
+        "Results 3.3 skill: nightly R2, each method on its own nights (step 06)": _records(sk),
+        "Results 3.3 skill: every method on the same nights (step 06)": _records(read_csv(PATHS["skill_dir"] / "skill_same_nights.csv")),
+        "Results 3.3 skill: Table 4": _records(t4),
+        "Results 3.3 skill: Table 4b bootstrap differences": _records(t4b),
+        "Results 3.4 missed carbon: summary": _records(mcs),
+        "Results 3.4 missed carbon: by year": _records(read_csv(mc / "missed_by_year.csv")),
+        "Results 3.4 missed carbon: per pulse": _records(read_csv(mc / "missed_per_pulse.csv")),
+        "Results 3.5 FluxPulse: paired tests (step 11)": _records(read_csv(mcmp / "paired_tests.csv")),
+        "Results 3.5 FluxPulse: unmatched windows and rain (step 11)": _records(read_csv(mcmp / "unmatched_windows_rain_support.csv")),
+        "Results 3.5 FluxPulse: carbon attributed (step 11)": _records(read_csv(mcmp / "carbon_consequence.csv")),
+        "Results 3.5 FluxPulse: first-24-h response (step 12)": _records(read_csv(OUT / "decay_tweaks" / "decay_onset_excess.csv")),
+        "Results 3.5 FluxPulse: decay comparison (step 12)": _records(read_csv(TAB / "TableS1_decay_comparison.csv")),
+        "Results 3.6 GPP light response": _records(read_csv(TAB / "Table_light_response_fits.csv")),
+        "Appendix B threshold sensitivity: Table B1": _records(read_csv(TAB / "TableB1_threshold_sensitivity.csv")),
+    }
+    (OUT / "manuscript_numbers.json").write_text(json.dumps(nums, indent=1, default=str), encoding="utf-8")
+    print(f"Saved {OUT / 'manuscript_numbers.json'}")
+
+
 def main():
     TAB.mkdir(parents=True, exist_ok=True)
     pul = pd.read_csv(PATHS["pulses_csv"], parse_dates=["onset", "offset", "pulse_active_start", "pulse_active_end"])
@@ -222,9 +265,8 @@ def main():
     caps = json.loads((FIG / "captions.json").read_text(encoding="utf-8")) if (FIG / "captions.json").exists() else {}
     pj = json.loads(PATHS["inpulse_metrics_json"].read_text(encoding="utf-8"))
     bj = json.loads(PATHS["baseline_metrics_json"].read_text(encoding="utf-8"))
-    allr = t4[t4.subset == "all nights"].set_index("series")
     check = (P.SITE_DATA_DIR / "site_data_check.txt").read_text(encoding="utf-8") if (P.SITE_DATA_DIR / "site_data_check.txt").exists() else ""
-    fpi = "FluxPulse (Nguyen et al., 2025)"
+    write_numbers(t1, t2, t3, t4, t4b, t5, sk, mcs, pj, bj)
 
     def kpi(label, value):
         return f"<div>{html.escape(label)}<b>{value}</b></div>"

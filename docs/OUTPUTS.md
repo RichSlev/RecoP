@@ -14,12 +14,14 @@ Everything goes to `<OUTPUT_DIR>/<SITE_ID>/`. Open `report.html` first: it shows
 | `reco_baseline.csv`, `reco_baseline_metrics.json` | step 04 |
 | `precip_et_pulse_outputs_fluxnet_gauge/pulse_events.csv` | every confirmed pulse and its detection statistics |
 | `site_data/site_data_check.txt` | what step 00 found in your files |
+| `site_data/input_provenance.json` | the flux file used: path, size, SHA-256, rows, FluxPulse columns removed |
+| `manuscript_numbers.json` | every number the paper quotes, from this run, keyed by results section / table |
 
 ## Skill, carbon, pulses
 
 | Folder | Files |
 |---|---|
-| `skill/` | `skill_nightly.csv` (nightly and half-hourly R², whole record and pulse windows, per method), `skill_nightly.png` |
+| `skill/` | `skill_nightly.csv` (nightly and half-hourly R², whole record and pulse windows, per method; FluxPulse in its own windows), `skill_same_nights.csv` (every method on the same half-hours: whole record, this method's windows, FluxPulse's windows), `skill_nightly.png` |
 | `missed_carbon/` | `missed_carbon_summary.csv`, `missed_by_year.csv`, `missed_per_pulse.csv`, `missed_per_pulse.png` |
 | `pulse_figures/` | `pulse_XX.png` (one per pulse), `all_pulses.png` / `.pdf` (every pulse on one page), `pulse_pages.pdf` (one page each), `pulse_figures.csv` |
 

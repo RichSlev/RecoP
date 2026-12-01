@@ -1,7 +1,7 @@
 """
 site_config.py - THE ONLY FILE YOU EDIT TO RUN A SITE.
 
-Set the site code and where its data are, save, then press F5 on run_all.py (or: python run_all.py).
+Set the site code and where its data are, save, then run: python run_all.py
 Everything else (detection thresholds, model settings, figures) is fixed so results are comparable between
 sites. Full guide: docs/ADD_A_SITE.md.
 
@@ -30,17 +30,21 @@ OUTPUT_DIR = DATA_ROOT / "outputs_recop"
 # =============================================================================
 COMPARE_NGUYEN = True        # False = skip every FluxPulse comparison (steps 06, 08, 09, 11, 12)
 
-FLUXPULSE = {                                                # precomputed FluxPulse outputs (paths under DATA_ROOT)
-    "reco_csv": "data/external/fluxpulse/KE_kpt.csv",       # TIMESTAMP_START, RECO_pulse, ...
-    "windows_csv": "data/external/fluxpulse/Nguyen_FluxPulse_Test01.csv",  # SOP, EOP
-    "df_pulse_csv": "data/external/fluxpulse/Nguyen-df_pulse_test.csv",    # optional: FluxPulse feature table
-    "rf_model": "data/external/fluxpulse/birch_effect_detection",          # optional: FluxPulse classifier
+# FluxPulse outputs for the site (paths under DATA_ROOT), made with the official FluxPulse notebook run unchanged by
+# tools/rerun_fluxpulse.py (see docs/FLUXPULSE.md). RecoP never runs FluxPulse itself.
+FLUXPULSE = {
+    "reco_csv": "data/external/fluxpulse/official_rerun/official_KE-Kpt.csv",          # TIMESTAMP_START, RECO_pulse, Time
+    "windows_csv": "data/external/fluxpulse/official_rerun/official_windows_KE-Kpt.csv",  # SOP, EOP
+    "df_pulse_csv": "data/external/fluxpulse/official_rerun/official_df_pulse_test.csv",  # optional: feature table
+    "rf_model": "data/external/fluxpulse/birch_effect_detection",                         # FluxPulse's classifier
 }
 
 # =============================================================================
 # 3. DATA FILES
 # =============================================================================
 # None = find FLX_<SITE_ID>_*FULLSET_HH_*.csv anywhere under DATA_ROOT
+# KE-Kpt: this copy has been through FluxPulse once; step 00 removes FluxPulse's columns and uses the FLUXNET columns
+# unchanged (logged in site_data/input_provenance.json). Replace with the original FLUXNET file when available.
 FLUX_FILE = "data/raw/KE-Kpt-bias-correction (1).csv"
 
 # Rain gauge. None = the column P of the flux file.

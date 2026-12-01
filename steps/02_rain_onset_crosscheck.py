@@ -698,7 +698,7 @@ print(f"\nCoverage (rain >= {precip_min_step_mm} mm inside wet intervals):")
 print(f"  Uncovered rainy steps: {n_uncovered}")
 print(f"  Uncovered rain (mm):   {mm_uncovered:.2f}")
 print(f"  Share of all rain:     {frac_uncovered:.2f}%")
-print(f"\nRule checks:")
+print("\nRule checks:")
 print(f"  Dry gaps <= {merge_gap_hours} h: {dry_rule_viol}")
 print("=== End Audit ===\n")
 

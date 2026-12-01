@@ -1,20 +1,12 @@
 """
-recop.skill - scoring helpers (step 06) and the optional FluxPulse (Nguyen et al. 2025) inputs.
-
-FluxPulse is read from precomputed files only (site_config.FLUXPULSE):
-  reco_csv      TIMESTAMP_START, RECO_pulse  (-9999 = missing)
-  windows_csv   SOP, EOP                     (FluxPulse's own pulse windows)
+recop.skill - scoring helpers (step 06) and thin wrappers around the FluxPulse inputs (recop.fluxpulse).
 """
 from __future__ import annotations
-
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from recop import paths as P
-
-MISSING = -9999
+from recop import fluxpulse as FP
 
 
 def score(o, p):
@@ -37,23 +29,10 @@ def nightly_score(f: pd.DataFrame, mask, col: str, min_n: int):
 
 
 def fluxpulse_series(index: pd.DatetimeIndex) -> pd.Series:
-    src = P.FLUXPULSE_RECO_CSV
-    if src is None or not Path(src).exists():
-        return pd.Series(np.nan, index=index)
-    g = pd.read_csv(src, usecols=lambda c: c in ("TIMESTAMP_START", "RECO_pulse"))
-    if "RECO_pulse" not in g:
-        return pd.Series(np.nan, index=index)
-    g.index = pd.to_datetime(g["TIMESTAMP_START"].astype("int64").astype(str), format="%Y%m%d%H%M")
-    v = g["RECO_pulse"].replace(MISSING, np.nan)
-    return v[~v.index.duplicated()].reindex(index)
+    """FluxPulse RECO_pulse on `index`."""
+    return FP.read_reco(index)
 
 
-def fluxpulse_windows(index: pd.DatetimeIndex):
-    src = P.FLUXPULSE_WINDOWS_CSV
-    if src is None or not Path(src).exists():
-        return None
-    w = pd.read_csv(src, parse_dates=["SOP", "EOP"])
-    m = pd.Series(False, index=index)
-    for r in w.itertuples():
-        m |= (index >= r.SOP) & (index <= r.EOP)
-    return m
+def fluxpulse_windows(index: pd.DatetimeIndex, night: pd.Series | None = None):
+    """True inside FluxPulse's own windows (its sunrise-to-sunrise day rule); None if there is no windows file."""
+    return FP.window_mask(index, night)
