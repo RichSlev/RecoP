@@ -9,7 +9,8 @@ both runs is compared; numbers must agree to 1e-9 (relative), text exactly.
 FluxPulse is set apart, because its inputs and window rule are allowed to change:
   - files of the FluxPulse comparison (method_comparison/, decay_tweaks/, slevin_vs_nguyen_*) are reported only;
   - in every other file, rows naming FluxPulse and columns holding FluxPulse values are left out of the comparison;
-  - in site_data/flux_half_hourly.csv, the columns FluxPulse adds to a flux file (removed by step 00) are left out.
+  - in copies of the flux file (e.g. site_data/flux_half_hourly.csv), the columns FluxPulse adds to a flux file
+    (removed by step 00 from 1.0.0 on) are left out.
 Everything else must be identical: detection, R_eco(p), Reichstein 2005, missed carbon, GPP, sensitivity, tables.
 Prints one line per file and ends with REPRODUCED or the list of files that differ.
 """
@@ -35,7 +36,7 @@ SKIP = {"run_metadata.json", "input_provenance.json", "manuscript_numbers.json",
 
 def drop_fp(df: pd.DataFrame, rel: str) -> pd.DataFrame:
     cols = [c for c in df.columns if FP_COLS.search(str(c))]
-    if rel.replace("\\", "/").endswith("site_data/flux_half_hourly.csv"):
+    if len(FLUXPULSE_ADDED & set(df.columns)) >= 3:      # a copy of the flux file that still had FluxPulse's columns
         cols += [c for c in df.columns if c in FLUXPULSE_ADDED]
     df = df.drop(columns=sorted(set(cols)))
     text = df.select_dtypes(exclude="number")
