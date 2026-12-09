@@ -626,9 +626,9 @@ def light_response(S, reco, f, caps, folder, stem="Fig4_light_response"):
         ax.plot(bx, by, "o", ms=3, color=c, mec="white", mew=0.5)
         xx = np.linspace(0, x.max(), 200)
         ax.plot(xx, S.rect_hyp(xx, al, gm), color=INK, lw=1.0)
-        ax.text(0.98, 0.04, f"α = {al:.4f}\nGPPmax = {gm:.1f}\nR² = {r2:.3f}, RMSE = {rmse:.2f}\nn = {len(y):,}",
-                transform=ax.transAxes, ha="right", va="bottom", fontsize=6.5,
-                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.85))
+        ax.text(0.98, 0.97, f"α = {al:.4f}\nGPPmax = {gm:.1f}\nR² = {r2:.3f}, RMSE = {rmse:.2f}\nn = {len(y):,}",
+                transform=ax.transAxes, ha="right", va="top", fontsize=6.5,
+                bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="none", alpha=0.9))
         ax.set_title(lab, loc="left", fontsize=7.5)
         ax.set_xlabel("PPFD (µmol m⁻² s⁻¹)")
         ax.grid(color=GRID, lw=0.4)
