@@ -168,17 +168,17 @@ def fig_c2(out: Path, stem="FigC2_detection_concept"):
     ax.set_ylabel("Rain", color=C_FP)
     ax.axvline(0, color=INK, lw=0.6, ls=(0, (2, 2)))
     ax.set(xlim=(-60, 40), xlabel="Days since rain onset")
-    ax.set_xticks([])
+    ax.set_xticks(np.arange(-60, 41, 10))
     ax.set_zorder(ax2.get_zorder() + 1)
     ax.patch.set_visible(False)
-    ax.annotate("(1) candidate: rain in 6 h\nreaches the trigger", (1.0, 10), xytext=(10, 11.5), fontsize=6.5,
+    ax.annotate("(1) candidate: rain in 6 h\nreaches the trigger", (-0.3, 9.5), xytext=(-45, 11.8), fontsize=6.5,
                 color=C_FP, va="center", arrowprops=dict(arrowstyle="-|>", color=C_FP, lw=0.6,
-                                                         connectionstyle="arc3,rad=0.25"))
+                                                         connectionstyle="arc3,rad=-0.1"))
     d0 = deficit[np.searchsorted(d, -0.05)]
     ax2.plot(0, d0, "o", ms=4.5, color=C_STUDY, mec="white", mew=0.7, zorder=5)
-    ax2.annotate("(2) D at onset is above the threshold\n→ antecedent dryness passes", (0, d0), xytext=(-40, 40),
+    ax2.annotate("(2) D at onset is above the threshold\n→ antecedent dryness passes", (0, d0), xytext=(9, 62),
                  fontsize=6.5, color=C_STUDY, arrowprops=dict(arrowstyle="-|>", color=C_STUDY, lw=0.6,
-                                                              connectionstyle="arc3,rad=-0.2"))
+                                                              connectionstyle="arc3,rad=0.25"))
     ax.set_title("Rain trigger and antecedent dryness", loc="left")
     letter(ax, "a")
 
@@ -188,13 +188,13 @@ def fig_c2(out: Path, stem="FigC2_detection_concept"):
     rng = np.random.default_rng(3)
     base_m, base_s = 1.2, 0.15
     et = base_m + rng.normal(0, 0.08, days.size)
-    add = dict(zip(range(1, 8), (1.6, 2.3, 1.9, 1.3, 0.8, 0.4, 0.05)))
+    add = dict(zip(range(1, 7), (1.6, 2.3, 1.9, 1.2, 0.6, 0.05)))
     et = et + np.array([add.get(int(k), 0.0) for k in days])
     ax.axvspan(-14.5, -0.5, color=GRID, alpha=0.5, lw=0, zorder=0)
     ax.text(-14.2, 0.97, "14-day pre-rain baseline", transform=ax.get_xaxis_transform(), va="top", fontsize=6.5,
             color=INK2)
     ax.axvspan(0, 5.5, color=C_STUDY, alpha=0.12, lw=0, zorder=0)
-    ax.text(0.2, 0.97, "evidence window (days 1–5)", transform=ax.get_xaxis_transform(), va="top", fontsize=6.5,
+    ax.text(0.2, 0.97, "ET evidence: days 1–5", transform=ax.get_xaxis_transform(), va="top", fontsize=6.5,
             color=C_STUDY)
     ax.axhline(base_m, color=INK2, lw=0.8)
     ax.axhspan(base_m - base_s, base_m + base_s, color=MUTED, alpha=0.15, lw=0)
@@ -202,12 +202,12 @@ def fig_c2(out: Path, stem="FigC2_detection_concept"):
     ax.bar(days, et, width=0.75, color=C_BASE, lw=0)
     pk = int(np.argmax(et))
     ax.bar(days[pk], et[pk], width=0.75, color=C_STUDY, lw=0)
-    ax.annotate("(3) peak ET z-score above the 95th\npercentile of the null → pulse confirmed",
-                (days[pk], et[pk]), xytext=(0.8, et[pk] * 1.27), fontsize=6.5, color=C_STUDY, va="center",
-                arrowprops=dict(arrowstyle="-|>", color=C_STUDY, lw=0.6))
+    ax.annotate("(3) peak ET z above the 95th\npercentile of the null\n→ pulse confirmed",
+                (days[pk] + 0.3, et[pk]), xytext=(6.8, et[pk] * 1.42), fontsize=6.5, color=C_STUDY, va="center",
+                arrowprops=dict(arrowstyle="-|>", color=C_STUDY, lw=0.6, connectionstyle="arc3,rad=0.2"))
     ax.axvline(0, color=INK, lw=0.6, ls=(0, (2, 2)))
-    ax.axvline(7.5, color=INK, lw=0.6, ls=(0, (2, 2)))
-    ax.text(7.7, 0.5, "EOP: end of first day\nafter the peak with z < 1", transform=ax.get_xaxis_transform(),
+    ax.axvline(6.5, color=INK, lw=0.6, ls=(0, (2, 2)))
+    ax.text(6.7, 0.42, "EOP: end of first day\nafter the peak with z < 1", transform=ax.get_xaxis_transform(),
             fontsize=6.5, va="center")
     ax.set(xlim=(-14.5, 14.5), ylim=(0, et.max() * 1.75), xlabel="Days since rain onset", ylabel="Daily ET")
     ax.set_yticks([])
@@ -233,11 +233,11 @@ def fig_c2(out: Path, stem="FigC2_detection_concept"):
 
     # ---- (c) R_eco(p) in the pulse window (days; smooth, no diel cycle: a schematic)
     ax = fig.add_subplot(gs[2])
-    t = np.linspace(-2, 9.5, 2301)                    # days since rain onset (SOP)
-    eop = 7.5                                         # matches the EOP line in (b)
+    t = np.linspace(-1, 7.5, 1701)                    # days since rain onset (SOP)
+    eop = 6.5                                         # matches the EOP line in (b)
     b_mc = np.full_like(t, 1.0)                       # baseline with soil water held at its pre-rain level
-    b_after = 1.15                                    # baseline B after the window (soil still moist)
-    pulse = np.where(t >= 0, 4.6 * np.exp(-t / 1.1), 0.0)     # rewetting flush: jump at SOP, exponential decay
+    b_after = 1.3                                    # baseline B after the window (soil still moist)
+    pulse = np.where(t >= 0, (b_after - 1.0) + 4.0 * np.exp(-t / 0.8), 0.0)   # flush decays to B's level, above B_mc
     w = np.clip(eop - t, 0, 1)                        # 1 until 24 h before EOP, then hands over to B
     reco_in = w * (b_mc + pulse) + (1 - w) * b_after
     inwin = (t >= 0) & (t <= eop)
@@ -247,20 +247,20 @@ def fig_c2(out: Path, stem="FigC2_detection_concept"):
     ax.plot([t[0], 0], [1.0, 1.0], color=C_BASE, lw=0.9, label="baseline B")
     ax.plot([eop, t[-1]], [b_after, b_after], color=C_BASE, lw=0.9)
     ax.plot(t[inwin], b_mc[inwin], color=C_BASE, lw=0.9, ls=(0, (3, 2)),
-            label="moisture corrected B$_{mc}$ (soil water held at pre-rain level)")
+            label="moisture corrected B$_{mc}$")
     ax.plot(np.r_[0, t[inwin]], np.r_[1.0, reco_in[inwin]], color=C_STUDY, lw=1.4,
             label="R$_{eco}$(p) = B$_{mc}$ + g(R) · f(t)")
     for x, lab, ha in ((0, " SOP (rain onset)", "left"), (eop, "EOP ", "right")):
         ax.axvline(x, color=INK, lw=0.6, ls=(0, (2, 2)))
         ax.text(x, 0.97, lab, transform=ax.get_xaxis_transform(), ha=ha, va="top", fontsize=6.5)
-    ax.text(eop / 2 + 0.6, 0.80, "pulse window: pulse term", transform=ax.get_xaxis_transform(), ha="center",
+    ax.text(eop / 2 + 0.5, 0.80, "pulse window: pulse term", transform=ax.get_xaxis_transform(), ha="center",
             fontsize=6.5, color=C_STUDY, fontstyle="italic")
-    for x in (-1, 8.5):
+    for x in (-0.5, 7.0):
         ax.text(x, 0.80, "baseline B", transform=ax.get_xaxis_transform(), ha="center", fontsize=6.5,
                 color=INK2, fontstyle="italic")
     ax.set(xlim=(t[0], t[-1]), ylim=(0, 6.6), xlabel="Days since rain onset",
            ylabel="R$_{eco}$ (µmol m$^{-2}$ s$^{-1}$)")
-    ax.set_xticks(np.arange(-2, 10, 1))
+    ax.set_xticks(np.arange(-1, 8, 1))
     ax.set_yticks([])
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, fontsize=6.5)
     ax.set_title("Partitioning inside the pulse window", loc="left")
