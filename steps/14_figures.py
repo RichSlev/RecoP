@@ -227,7 +227,7 @@ def fig1(pul, reco, night_obs, caps):
         f"Pulse detection and partitioning on pulse {pid} (rain onset {t0:%d %B %Y %H:%M}). (a) Rolling 6-h gauge rain "
         f"against the {cfg.precip_threshold_mm:g} mm trigger. (b) Deficit clock D at the "
         f"{r.antecedent_deficit_percentile:.0f}th percentile of the record (needs ≥ 50th). (c) Daily ET against the "
-        f"{cfg.baseline_days}-day pre-event baseline (mean ± SD); evidence z = {r.et_evidence_zscore:.2f}, threshold "
+        f"{cfg.baseline_days:g}-day pre-event baseline (mean ± SD); evidence z = {r.et_evidence_zscore:.2f}, threshold "
         f"{z_thr:.2f} (95th percentile of background days); open bars = days with too little ET data. (d) Reco: "
         "baseline outside the window, the moisture-corrected baseline B_mc (soil water held at its pre-rain value) inside "
         "it, and R_eco(p) = B_mc + g(R)·f(t) with its 95% band; points = measured night-time NEE. Shading = pulse window.")

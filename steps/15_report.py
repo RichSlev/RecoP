@@ -284,6 +284,9 @@ def main():
 
     pulse_links = " ".join(f'<a href="figures/supplement/pulses/pulse_{int(i):02d}.png">P{int(i)}</a>' for i in pul.pulse_id)
     fp_text = OUT / "method_comparison" / "method_comparison_report.txt"
+    fp_cap = OUT / "method_comparison" / "Figure_3_caption_draft.txt"
+    if fp_cap.exists() and not caps.get("Fig_detection_comparison"):
+        caps["Fig_detection_comparison"] = fp_cap.read_text(encoding="utf-8").strip()
     sections = [
         ("data", "1. Site and data", f"<pre>{html.escape(check)}</pre>"),
         ("detect", "2. Pulse detection (rain and ET only; NEE never used)",
