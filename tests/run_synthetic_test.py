@@ -57,8 +57,11 @@ def checks(out: Path) -> list:
         ("one figure per pulse", len(list((out / "pulse_figures").glob("pulse_[0-9]*.png"))) == len(pul), ""),
         ("report written", (out / "report.html").exists(), ""),
         ("all main figures", all((out / "figures" / "main" / f"{s}.png").exists() for s in
-                                 ("Fig1_method", "Fig2_timeseries", "Fig3_model", "Fig4_composite",
-                                  "Fig5_detection_comparison", "Fig6_light_response")), ""),
+                                 ("Fig1_wet_dry_concept", "Fig2_detection_concept", "Fig3_composite",
+                                  "Fig4_light_response")), ""),
+        ("all appendix figures", all((out / "figures" / "appendix" / f"{s}.png").exists() for s in
+                                     ("FigA1_method_example", "FigA2_timeseries", "FigA3_model", "FigA4_all_pulses",
+                                      "FigA5_nightly_skill", "FigB1_threshold_sensitivity")), ""),
         ("threshold sensitivity table", (out / "tables" / "TableB1_threshold_sensitivity.csv").exists(), ""),
     ]
 

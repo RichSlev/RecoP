@@ -29,6 +29,7 @@ OUTPUT_DIR = DATA_ROOT / "outputs_recop"
 # 2. COMPARE WITH FLUXPULSE (Nguyen et al. 2025)?
 # =============================================================================
 COMPARE_NGUYEN = True        # False = skip every FluxPulse comparison (steps 06, 08, 09, 11, 12)
+FIGURE_PULSES = (1, 5, 13)   # pulses shown beside the composite (Fig. 3); None = largest, median, smallest peak
 
 # FluxPulse outputs for the site (paths under DATA_ROOT), made with the official FluxPulse notebook run unchanged by
 # tools/rerun_fluxpulse.py (see docs/FLUXPULSE.md). RecoP never runs FluxPulse itself.

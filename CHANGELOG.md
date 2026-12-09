@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased: figure layout for the manuscript
+
+Figures only; every number, table and CSV is unchanged.
+
+- Main figures (step 14): Fig. 1 wet/dry periods (schematic), Fig. 2 detection and partitioning (schematic), Fig. 3
+  composite with three single pulses chosen by `site_config.FIGURE_PULSES`, Fig. 4 light response (legend below the
+  panels, fit statistics top left).
+- Appendix: A1 method on one real pulse (was Fig. 1), A2 whole record with nightly means one panel per year (was Fig. 2),
+  A3 model (was Fig. 3; legends clear of the data), A4 all pulses (was A1), A5 nightly skill (was A4), B1 rain-trigger
+  sensitivity redrawn around pulse-model skill on left-out pulses.
+- Supplement: S1 decay comparison (FluxPulse only), S2 pulse pages (was A2).
+- Removed from the figure set: the FluxPulse detection-comparison figure (step 11 still writes it to
+  `method_comparison/`) and the by-year time series (now panel A2c).
+- Step 08: FluxPulse no longer drawn on the pulse figures (`SHOW_FLUXPULSE = False`); all-pulses page in whole days.
+
 ## 1.0.0 (unreleased)
 
 Results for R_eco(p), Reichstein 2005, detection, missed carbon, GPP and the sensitivity analysis are unchanged
