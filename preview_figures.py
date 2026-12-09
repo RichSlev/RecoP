@@ -13,9 +13,10 @@ Writes to <run outputs>/<site>/figures_preview/ only (or --out <folder>):
              Fig3_composite            all pulses aligned on rain onset + pulses 1, 5, 13 (--pulses to change)
              Fig4_light_response       = current Fig. 6, unchanged
   appendix/  FigA1_method_example      = current Fig. 1 (detection on one real pulse)
-             FigA2_timeseries          = current Fig. 2
+             FigA2_timeseries          = current Fig. 2, panel (c) split by year
              FigA3_model               = current Fig. 3
              FigA4_threshold_sensitivity   rain trigger 2-10 mm: pulse-model skill, detection, pulse CO2, whole record
+             FigA5_all_pulses          every pulse on one page (from step 08)
   captions_preview.md
   index.html                every figure with its caption on one page (opened automatically on Windows)
 The current Fig. 5 (detection comparison with FluxPulse) is left out. Nothing is re-fitted: every figure is drawn
@@ -402,12 +403,11 @@ def threshold_sensitivity(run_dir: Path, folder: Path, caps: dict, stem="FigA4_t
     a.plot(x, s.pulse_R2, "o-", color=C_STUDY, lw=1.2, ms=4, label="fitted pulses (in-sample)")
     a.plot(x, s.pulse_lopo_R2, "o--", color=C_STUDY, lw=1.2, ms=4, mfc="white", label="pulse left out of the fit")
     bi = s.pulse_lopo_R2.idxmax()
-    a.plot(best, s.loc[bi, "pulse_lopo_R2"], "o", ms=9, mfc="none", mec=INK, mew=0.8)
-    a.annotate("best", (best, s.loc[bi, "pulse_lopo_R2"]), xytext=(8, -12), textcoords="offset points",
-               fontsize=6.5, color=INK)
+    a.plot(best, s.loc[bi, "pulse_lopo_R2"], "o", ms=9, mfc="none", mec=INK, mew=0.8, ls="none",
+           label="best on left-out pulses")
     a.set(ylabel="Pulse model R² (half-hourly)")
     a.set_title("Pulse model skill", loc="left")
-    a.legend(loc="lower center", fontsize=6.3)
+    a.legend(loc="best", fontsize=6.3)
     letter(a, "a")
     # (b) detection
     b.plot(x, s.candidates, "o-", color=MUTED, lw=1.0, ms=3.5, label="rain events")
@@ -450,6 +450,134 @@ def threshold_sensitivity(run_dir: Path, folder: Path, caps: dict, stem="FigA4_t
     return folder / f"{stem}.png"
 
 
+def timeseries_yearly(S, pul, reco, f, night_obs, caps, folder, stem="FigA2_timeseries"):
+    """Step 14's whole-record figure with panel (c) split into one small panel per year."""
+    import pandas as pd
+    M = S.M
+    years = list(range(f.index.min().year, f.index.max().year + 1))
+    ncol = 4
+    nrow = int(np.ceil(len(years) / ncol))
+    fig = plt.figure(figsize=(17 * CM, (8 + 3.6 * nrow) * CM))
+    gs = GridSpec(2 + nrow, ncol, figure=fig, height_ratios=[1, 1] + [1.05] * nrow, hspace=0.55, wspace=0.12)
+    day_rain = f["precip_mm"].resample("D").sum(min_count=1)
+    m01 = sys.modules.get("step01_fig") or S.load_step("step01_fig", "01_detect_pulses.py")
+    # (a) rain + deficit clock
+    ax = fig.add_subplot(gs[0, :])
+    ax.bar(day_rain.index, day_rain.values, width=1, color=C_FP, lw=0)
+    ax.set_ylabel("Rain (mm d⁻¹)", color=C_FP)
+    df = m01.load_and_resolve_columns(m01.INPUT_FILE)
+    df = m01.derive_et_and_mask(df, m01.infer_timestep_minutes(df))
+    dfc = pd.Series(m01.build_deficit_clock(df), index=pd.DatetimeIndex(df[m01.TIMESTAMP])).resample("D").last()
+    a2 = ax.twinx()
+    a2.plot(dfc.index, dfc.values, color=C_BASE, lw=0.8)
+    a2.set_ylabel("Deficit D (mm)", color=C_BASE)
+    a2.spines["right"].set_visible(True)
+    a2.spines["top"].set_visible(False)
+    letter(ax, "a")
+    top = [ax]
+    # (b) soil water + temperature
+    ax = fig.add_subplot(gs[1, :], sharex=top[0])
+    swc = f[M.SWC3].where(f[M.SWC3 + "_QC"].isin([0, 1])).resample("D").mean()
+    ts = f[M.TS3].where(f[M.TS3 + "_QC"].isin([0, 1])).resample("D").mean()
+    ax.plot(swc.index, swc.values, color=C_FP, lw=0.8)
+    ax.set_ylabel("Soil water (shallow)", color=C_FP)
+    a2 = ax.twinx()
+    a2.plot(ts.index, ts.values, color=C_STUDY, lw=0.6, alpha=0.8)
+    a2.set_ylabel("Soil temp. (°C)", color=C_STUDY)
+    a2.spines["right"].set_visible(True)
+    a2.spines["top"].set_visible(False)
+    letter(ax, "b")
+    top.append(ax)
+    for a in top:
+        for r in pul.itertuples():
+            a.axvspan(r.pulse_active_start, r.pulse_active_end, color=C_STUDY, alpha=0.18, lw=0)
+    # (c) nightly means, one panel per year
+    nm = S.nightly(night_obs)
+    nr = S.nightly(reco.RECO_P.where(reco[M.NIGHT] == 1))
+    both = pd.concat([nm, nr]).dropna()
+    lo, hi = (np.nanpercentile(both, 0.5), np.nanpercentile(both, 99.8)) if len(both) else (0, 1)
+    pad = 0.08 * (hi - lo)
+    import matplotlib.dates as mdates
+    first = None
+    for k, y in enumerate(years):
+        ax = fig.add_subplot(gs[2 + k // ncol, k % ncol], sharey=first)
+        first = first or ax
+        sl = slice(f"{y}-01-01", f"{y}-12-31")
+        for r in pul.itertuples():
+            if r.pulse_active_start.year == y or r.pulse_active_end.year == y:
+                ax.axvspan(r.pulse_active_start, r.pulse_active_end, color=C_STUDY, alpha=0.18, lw=0)
+        ax.plot(nm.loc[sl].index, nm.loc[sl].values, ".", ms=1.6, color=INK, label="measured night NEE")
+        ax.plot(nr.loc[sl].index, nr.loc[sl].values, color=C_STUDY, lw=0.7, label="R$_{eco}$(p)")
+        ax.set_xlim(pd.Timestamp(f"{y}-01-01"), pd.Timestamp(f"{y}-12-31"))
+        ax.set_ylim(lo - pad, hi + pad)
+        ax.xaxis.set_major_locator(mdates.MonthLocator(bymonth=[1, 4, 7, 10]))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%b"))
+        ax.tick_params(labelsize=6.3)
+        ax.set_title(str(y), loc="left", fontsize=7)
+        if nm.loc[sl].notna().sum() == 0:
+            ax.text(0.5, 0.5, "no measured nights", transform=ax.transAxes, ha="center", fontsize=6.3, color=MUTED)
+        if k % ncol:
+            plt.setp(ax.get_yticklabels(), visible=False)
+        else:
+            ax.set_ylabel(f"Night CO₂\n({UNIT})", fontsize=6.5)
+        ax.grid(axis="y", color=GRID, lw=0.4)
+        if k == 0:
+            letter(ax, "c", x=-0.12, y=1.12)
+    handles, labels = first.get_legend_handles_labels()
+    if len(years) % ncol:                        # an empty slot after the last year: legend goes there
+        lax = fig.add_subplot(gs[2 + (len(years) - 1) // ncol, ncol - 1])
+        lax.axis("off")
+        lax.legend(handles, labels, loc="center", fontsize=6.3, markerscale=3)
+    else:
+        fig.legend(handles, labels, loc="lower center", ncol=2, fontsize=6.3, markerscale=3,
+                   bbox_to_anchor=(0.5, -0.02))
+    for a in top:
+        a.xaxis.set_major_locator(mdates.YearLocator())
+        a.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    save(fig, folder, stem)
+    caps[stem] = (
+        f"Whole record, {f.index.min():%Y}–{f.index.max():%Y}. (a) Daily gauge rain and the antecedent deficit clock D. "
+        "(b) Daily mean shallow soil water and soil temperature. (c) Nightly mean measured night-time NEE (QC 0, nights "
+        f"with ≥ {M.NIGHT_MIN_OBS} measured half-hours) and nightly mean R_eco(p), one panel per year. Shading: the "
+        f"{len(pul)} pulse windows.")
+
+
+def model_with_clear_legends(S, reco, base, spec, curves, caps):
+    """Step 14's model figure, with headroom at the top of each legend panel so legends never cover data."""
+    import matplotlib.axes
+    orig = matplotlib.axes.Axes.legend
+
+    def legend_with_room(ax, *args, **kw):
+        lo, hi = ax.get_ylim()
+        ax.set_ylim(lo, hi + 0.55 * (hi - lo))
+        kw["loc"] = "upper left"
+        return orig(ax, *args, **kw)
+
+    matplotlib.axes.Axes.legend = legend_with_room
+    try:
+        S.fig3(reco, base, spec, curves, caps)
+    finally:
+        matplotlib.axes.Axes.legend = orig
+
+
+def all_pulses(run_dir: Path, folder: Path, caps: dict, stem="FigA5_all_pulses"):
+    """Every pulse on one page (made by step 08)."""
+    import shutil
+    src = run_dir / "pulse_figures" / "all_pulses.png"
+    if not src.exists():
+        print(f"  ! {src} not found: all-pulses figure skipped (run step 08 first)")
+        return None
+    for ext in ("png", "pdf"):
+        if src.with_suffix(f".{ext}").exists():
+            shutil.copy2(src.with_suffix(f".{ext}"), folder / f"{stem}.{ext}")
+    print(f"Saved {stem}")
+    caps[stem] = ("Every pulse (step 08): R_eco(p) with that pulse left out of the fit, Reichstein 2005, FluxPulse and "
+                  "measured night-time NEE (QC 0, points); shading between R_eco(p) and Reichstein 2005 = respiration "
+                  "missed by Reichstein 2005; grey bands = night; pink = pulse window; title = pulse, rain onset and "
+                  "pulse CO2.")
+    return folder / f"{stem}.png"
+
+
 def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
     import shutil
     repo = find_repo(repo_arg)
@@ -482,13 +610,13 @@ def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
         P.OUT_DIR = real_out
     # appendix: the current Fig. 1-3, unchanged except for their names
     S.fig1(pul, reco, night_obs, caps)
-    S.fig2(pul, reco, f, night_obs, caps)
-    S.fig3(reco, base, spec, curves, caps)
+    timeseries_yearly(S, pul, reco, f, night_obs, caps, app_dir)
+    model_with_clear_legends(S, reco, base, spec, curves, caps)
     has_sens = threshold_sensitivity(run_dir, app_dir, caps) is not None
+    has_all = all_pulses(run_dir, app_dir, caps) is not None
 
     renames = {"Fig6_light_response": (main_dir, "Fig4_light_response"),
                "Fig1_method": (app_dir, "FigA1_method_example"),
-               "Fig2_timeseries": (app_dir, "FigA2_timeseries"),
                "Fig3_model": (app_dir, "FigA3_model")}
     for old, (folder, new) in renames.items():
         for ext in ("png", "pdf"):
@@ -502,7 +630,8 @@ def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
         caps[k] = caps.pop(k)
 
     order = ["Fig1_wet_dry_concept", "Fig2_detection_concept", "Fig3_composite", "Fig4_light_response",
-             "FigA1_method_example", "FigA2_timeseries", "FigA3_model", "FigA4_threshold_sensitivity"]
+             "FigA1_method_example", "FigA2_timeseries", "FigA3_model", "FigA4_threshold_sensitivity",
+             "FigA5_all_pulses"]
     text = [f"# Figure preview - {P.SITE_ID}", "",
             "Proposed layout. Main: Fig. 1-4. Appendix: the current Fig. 1-3 as A1-A3 (the other appendix figures "
             "would be renumbered after these). The current Fig. 5 (detection comparison) is dropped.",
@@ -518,7 +647,8 @@ def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
         print(f"  {m}")
     expected = {"main/Fig1_wet_dry_concept.png", "main/Fig2_detection_concept.png", "main/Fig3_composite.png",
                 "main/Fig4_light_response.png", "appendix/FigA1_method_example.png", "appendix/FigA2_timeseries.png",
-                "appendix/FigA3_model.png"} | ({"appendix/FigA4_threshold_sensitivity.png"} if has_sens else set())
+                "appendix/FigA3_model.png"} | ({"appendix/FigA4_threshold_sensitivity.png"} if has_sens else set()) \
+        | ({"appendix/FigA5_all_pulses.png"} if has_all else set())
     missing = expected - set(made)
     untouched = not (run_dir / "figures" / "main" / "Fig1_wet_dry_concept.png").exists()
     print(f"\n{'PASS' if not missing else 'FAIL'}  all {len(expected)} figures written" + (f" (missing: {sorted(missing)})" if missing else ""))
