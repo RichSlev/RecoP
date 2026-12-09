@@ -231,37 +231,36 @@ def fig_c2(out: Path, stem="FigC2_detection_concept"):
     ins.patch.set_alpha(0)
     ins.set_title("background null (random dates)", fontsize=5.8, color=INK2, pad=7)
 
-    # ---- (c) R_eco(p) in the pulse window
+    # ---- (c) R_eco(p) in the pulse window (days; smooth, no diel cycle: a schematic)
     ax = fig.add_subplot(gs[2])
-    h = np.arange(-48, 216.01, 0.5)              # hours since SOP
-    eop = 7.5 * 24             # matches the EOP line in (b)
-    diel = 0.08 * np.sin(2 * np.pi * (h - 6) / 24)
-    b_mc = 1.0 + diel + 0.0005 * h.clip(0)
-    tau = np.log1p(h.clip(0))
-    pulse = np.where(h >= 0, 4.6 * np.exp(-0.9 * tau) + 0.45 * (1 - np.exp(-h.clip(0) / 6)), 0.0)
-    w = np.clip((eop - h) / 24, 0, 1)
-    w[h < 0] = 0
-    b_wet = b_mc + np.where((h >= 0) & (h <= eop + 48), 0.35 * np.exp(-((h - 30) / 60) ** 2), 0)
-    reco = np.where(h < 0, b_mc, w * (b_mc + pulse) + (1 - w) * b_wet)
+    t = np.linspace(-2, 9.5, 2301)                    # days since rain onset (SOP)
+    eop = 7.5                                         # matches the EOP line in (b)
+    b_mc = np.full_like(t, 1.0)                       # baseline with soil water held at its pre-rain level
+    b_after = 1.15                                    # baseline B after the window (soil still moist)
+    pulse = np.where(t >= 0, 4.6 * np.exp(-t / 1.1), 0.0)     # rewetting flush: jump at SOP, exponential decay
+    w = np.clip(eop - t, 0, 1)                        # 1 until 24 h before EOP, then hands over to B
+    reco_in = w * (b_mc + pulse) + (1 - w) * b_after
+    inwin = (t >= 0) & (t <= eop)
     ax.axvspan(0, eop, color=C_STUDY, alpha=0.08, lw=0, zorder=0)
-    inwin = (h >= 0) & (h <= eop)
-    ax.fill_between(h[inwin], b_mc[inwin], reco[inwin], color=C_STUDY, alpha=0.25, lw=0,
+    ax.fill_between(t[inwin], b_mc[inwin], reco_in[inwin], color=C_STUDY, alpha=0.25, lw=0,
                     label="pulse CO$_2$ (added above B$_{mc}$)")
-    ax.plot(h[~inwin & (h < 0)], b_wet[~inwin & (h < 0)], color=C_BASE, lw=0.9, label="baseline B")
-    ax.plot(h[h > eop], b_wet[h > eop], color=C_BASE, lw=0.9)
-    ax.plot(h[inwin], b_mc[inwin], color=C_BASE, lw=0.9, ls=(0, (3, 2)),
-            label="moisture corrected B$_{mc}$ (no rain)")
-    ax.plot(h[inwin], reco[inwin], color=C_STUDY, lw=1.4, label="R$_{eco}$(p) = B$_{mc}$ + g(R) · f(t)")
+    ax.plot([t[0], 0], [1.0, 1.0], color=C_BASE, lw=0.9, label="baseline B")
+    ax.plot([eop, t[-1]], [b_after, b_after], color=C_BASE, lw=0.9)
+    ax.plot(t[inwin], b_mc[inwin], color=C_BASE, lw=0.9, ls=(0, (3, 2)),
+            label="moisture corrected B$_{mc}$ (soil water held at pre-rain level)")
+    ax.plot(np.r_[0, t[inwin]], np.r_[1.0, reco_in[inwin]], color=C_STUDY, lw=1.4,
+            label="R$_{eco}$(p) = B$_{mc}$ + g(R) · f(t)")
     for x, lab, ha in ((0, " SOP (rain onset)", "left"), (eop, "EOP ", "right")):
         ax.axvline(x, color=INK, lw=0.6, ls=(0, (2, 2)))
         ax.text(x, 0.97, lab, transform=ax.get_xaxis_transform(), ha=ha, va="top", fontsize=6.5)
-    ax.text(eop / 2, 0.80, "pulse window: pulse term", transform=ax.get_xaxis_transform(), ha="center",
+    ax.text(eop / 2 + 0.6, 0.80, "pulse window: pulse term", transform=ax.get_xaxis_transform(), ha="center",
             fontsize=6.5, color=C_STUDY, fontstyle="italic")
-    for x in (-24, 201):
+    for x in (-1, 8.5):
         ax.text(x, 0.80, "baseline B", transform=ax.get_xaxis_transform(), ha="center", fontsize=6.5,
                 color=INK2, fontstyle="italic")
-    ax.set(xlim=(h[0], h[-1]), ylim=(0, 6.6), xlabel="Hours since rain onset", ylabel="R$_{eco}$ (µmol m$^{-2}$ s$^{-1}$)")
-    ax.set_xticks(np.arange(-48, 217, 24))
+    ax.set(xlim=(t[0], t[-1]), ylim=(0, 6.6), xlabel="Days since rain onset",
+           ylabel="R$_{eco}$ (µmol m$^{-2}$ s$^{-1}$)")
+    ax.set_xticks(np.arange(-2, 10, 1))
     ax.set_yticks([])
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, fontsize=6.5)
     ax.set_title("Partitioning inside the pulse window", loc="left")
@@ -271,9 +270,10 @@ def fig_c2(out: Path, stem="FigC2_detection_concept"):
            "is at or above the 50th percentile of its earlier values (2). (b) Daily ET on days 1–5 after rain is "
            "standardised against the 14 days before; the event is confirmed when the largest z-score exceeds the 95th "
            "percentile of an empirical null built from random background dates (3). Detection uses rain and ET only. "
-           "(c) From rain onset (SOP) to EOP, respiration is the moisture-corrected model B_mc (soil water held at its "
-           "pre-rain level) plus the pulse term g(R)·f(t); shading is the pulse CO₂ that a model blind to rewetting "
-           "misses. Outside the window, and after a 24-h hand-over before EOP, respiration is the baseline B.")
+           "(c) Outside pulse windows respiration is the baseline model B (soil temperature × soil water, antecedent soil "
+           "water and a slow time term). From rain onset (SOP) to EOP it is the moisture-corrected baseline B_mc (B with "
+           "soil water held at its pre-rain level) plus the pulse term g(R)·f(t); shading is the pulse CO₂ added by "
+           "rewetting. Over the last 24 h before EOP the model hands over to B, which then uses the measured soil water.")
     return save(fig, out, stem), cap
 
 
