@@ -242,7 +242,7 @@ def fig_c2(out: Path, stem="FigC2_detection_concept"):
     inwin = (t >= 0) & (t <= eop)
     ax.axvspan(0, eop, color=C_STUDY, alpha=0.08, lw=0, zorder=0)
     ax.fill_between(t[inwin], b_mc[inwin], reco_in[inwin], color=C_STUDY, alpha=0.25, lw=0,
-                    label="pulse CO$_2$ added above B$_{mc}$")
+                    label="pulse CO$_2$")
     ax.plot([t[0], 0], [1.0, 1.0], color=C_BASE, lw=0.9, label="baseline B")
     ax.plot([eop, t[-1]], [b_after, b_after], color=C_BASE, lw=0.9)
     ax.plot(t[inwin], b_mc[inwin], color=C_BASE, lw=0.9, ls=(0, (3, 2)),
