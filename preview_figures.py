@@ -327,7 +327,7 @@ def composite_fixed(S, pul, reco, night_obs, caps, picks_wanted, folder):
     ax = fig.add_subplot(gs[:, :2])
     ax.fill_between(mm.index, mm - ms, mm + ms, color=C_STUDY, alpha=0.25, lw=0)
     ax.plot(mm.index, mm.values, color=C_STUDY, lw=1.3, label=f"R$_{{eco}}$(p), mean ± SEM (n = {len(pul)})")
-    ax.plot(bm.index, bm.values, color=C_BASE, lw=1.0, ls=(0, (3, 2)), label="no-pulse counterfactual (B$_{mc}$)")
+    ax.plot(bm.index, bm.values, color=C_BASE, lw=1.0, ls=(0, (3, 2)), label="moisture corrected B$_{mc}$")
     ax.errorbar(om.index[keep], om[keep], yerr=osem[keep], fmt="o", ms=2.8, color=INK, lw=0.6, capsize=0,
                 label=f"measured night NEE, {S.COMPOSITE_BIN_H}-h bins")
     ax.axvline(0, color=INK, lw=0.6, ls=(0, (2, 2)))
@@ -359,6 +359,7 @@ def composite_fixed(S, pul, reco, night_obs, caps, picks_wanted, folder):
         no = night_obs.loc[t0 - pd.Timedelta(days=2):t0 + pd.Timedelta(days=7)]
         a2.plot((no.index - t0) / pd.Timedelta(days=1), no.values, ".", ms=1.6, color=INK)
         a2.set_xlim(-2, 7)
+        a2.set_xticks(np.arange(-2, 8, 2))
         a2.set_title(f"Pulse {int(r.pulse_id)}, {r.onset:%d %b %Y}", loc="left", fontsize=7)
         a2.tick_params(labelsize=6.5)
         if k == 2:
@@ -367,8 +368,8 @@ def composite_fixed(S, pul, reco, night_obs, caps, picks_wanted, folder):
     fig.text(0.665, 0.5, f"CO₂ flux ({UNIT})", rotation=90, va="center", ha="center", fontsize=7)
     ids_txt = ", ".join(str(int(r.pulse_id)) for r in picks)
     caps["Fig3_composite"] = (
-        f"(a) All {len(pul)} pulses aligned on rain onset: R_eco(p) (mean ± SEM across pulses), the no-pulse "
-        f"counterfactual (moisture-corrected baseline B_mc) and measured night-time NEE (QC 0, mean ± SEM of per-pulse "
+        f"(a) All {len(pul)} pulses aligned on rain onset: R_eco(p) (mean ± SEM across pulses), the "
+        f"moisture-corrected baseline B_mc and measured night-time NEE (QC 0, mean ± SEM of per-pulse "
         f"{S.COMPOSITE_BIN_H}-h means, bins with ≥ 3 pulses). Mean R_eco(p) peaks at {mm.loc[0:24].max():.2f} {UNIT} "
         f"(+{float(mm.loc[0:24].idxmax()):.1f} h) vs {bm.loc[0:24].mean():.2f} for the counterfactual. (b–d) Pulses "
         f"{ids_txt}: R_eco(p) (solid), B_mc (dashed) and measured night-time NEE (points); shading = pulse window.")
