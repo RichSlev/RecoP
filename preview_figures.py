@@ -463,10 +463,11 @@ def timeseries_yearly(S, pul, reco, f, night_obs, caps, folder, stem="FigA2_time
     nm = S.nightly(night_obs)
     nr = S.nightly(reco.RECO_P.where(reco[M.NIGHT] == 1))
     years = [y for y in range(f.index.min().year, f.index.max().year + 1) if nm.loc[str(y)].notna().any()]
-    ncol = 4
+    ncol = 3
     nrow = int(np.ceil(len(years) / ncol))
-    fig = plt.figure(figsize=(17 * CM, (8 + 3.6 * nrow) * CM))
-    gs = GridSpec(2 + nrow, ncol, figure=fig, height_ratios=[1, 1] + [1.05] * nrow, hspace=0.55, wspace=0.12)
+    fig = plt.figure(figsize=(17 * CM, (8 + 4.2 * nrow) * CM))
+    gs = GridSpec(2 + nrow, ncol, figure=fig, height_ratios=[1, 1] + [1.15] * nrow, hspace=0.55, wspace=0.08,
+                  bottom=0.06)
     day_rain = f["precip_mm"].resample("D").sum(min_count=1)
     m01 = sys.modules.get("step01_fig") or S.load_step("step01_fig", "01_detect_pulses.py")
     # (a) rain + deficit clock
@@ -528,13 +529,7 @@ def timeseries_yearly(S, pul, reco, f, night_obs, caps, folder, stem="FigA2_time
         if k == 0:
             letter(ax, "c", x=-0.12, y=1.12)
     handles, labels = first.get_legend_handles_labels()
-    if len(years) % ncol:                        # an empty slot after the last year: legend goes there
-        lax = fig.add_subplot(gs[2 + (len(years) - 1) // ncol, ncol - 1])
-        lax.axis("off")
-        lax.legend(handles, labels, loc="center", fontsize=6.3, markerscale=3)
-    else:
-        fig.legend(handles, labels, loc="lower center", ncol=2, fontsize=6.3, markerscale=3,
-                   bbox_to_anchor=(0.5, -0.02))
+    fig.legend(handles, labels, loc="upper center", ncol=2, fontsize=6.5, markerscale=3, bbox_to_anchor=(0.5, 0.025))
     for a in top:
         a.xaxis.set_major_locator(mdates.YearLocator())
         a.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
@@ -600,6 +595,61 @@ def all_pulses(S14, folder: Path, caps: dict, stem="FigA5_all_pulses"):
                   "and missed CO2 (g C m-2).")
     return folder / f"{stem}.png"
 
+def light_response(S, reco, f, caps, folder, stem="Fig4_light_response"):
+    """Step 14's light-response figure: legend below the panels, black bin marker in the legend, short titles."""
+    from scipy.optimize import curve_fit
+    from matplotlib.lines import Line2D
+    M = S.M
+    if not {"PPFD_IN", "GPP_DT_VUT_REF"} <= set(f.columns):
+        print("  ! PPFD_IN or GPP_DT_VUT_REF not in the flux file: light-response figure skipped")
+        return None
+    import pandas as pd
+    d = pd.DataFrame({"ppfd": f.PPFD_IN, "gpp_dt": f.GPP_DT_VUT_REF})
+    d["gpp_study"] = reco.RECO_P.reindex(d.index) - reco[M.NEE].reindex(d.index)
+    d = d[d.ppfd >= S.PPFD_MIN].dropna()
+    fits = {}
+    fig, axes = plt.subplots(1, 2, figsize=(17 * CM, 7 * CM), sharey=True, gridspec_kw={"wspace": 0.08})
+    for ax, col, lab, c, let in ((axes[0], "gpp_study", "This study (R$_{eco}$ − NEE)", C_STUDY, "a"),
+                                 (axes[1], "gpp_dt", "FLUXNET GPP_DT (Lasslop et al., 2010)", C_FP, "b")):
+        x, y = d.ppfd.to_numpy(), d[col].to_numpy()
+        (al, gm), _ = curve_fit(S.rect_hyp, x, y, p0=(0.02, 20), bounds=([1e-5, 0.1], [1, 200]), maxfev=20000)
+        pred = S.rect_hyp(x, al, gm)
+        r2 = 1 - ((y - pred) ** 2).sum() / ((y - y.mean()) ** 2).sum()
+        rmse = float(np.sqrt(((y - pred) ** 2).mean()))
+        fits[col] = {"alpha": al, "GPPmax": gm, "R2": r2, "RMSE": rmse, "n": len(y)}
+        sub = np.random.default_rng(0).choice(len(x), size=min(6000, len(x)), replace=False)
+        ax.plot(x[sub], y[sub], ".", ms=1.2, color=MUTED, alpha=0.35, rasterized=True)
+        bins = np.arange(S.PPFD_MIN, np.nanpercentile(x, 99.5) + 100, 100)
+        idx = np.digitize(x, bins)
+        bx = [x[idx == i].mean() for i in range(1, len(bins)) if (idx == i).sum() > 30]
+        by = [np.median(y[idx == i]) for i in range(1, len(bins)) if (idx == i).sum() > 30]
+        ax.plot(bx, by, "o", ms=3, color=c, mec="white", mew=0.5)
+        xx = np.linspace(0, x.max(), 200)
+        ax.plot(xx, S.rect_hyp(xx, al, gm), color=INK, lw=1.0)
+        ax.text(0.98, 0.04, f"α = {al:.4f}\nGPPmax = {gm:.1f}\nR² = {r2:.3f}, RMSE = {rmse:.2f}\nn = {len(y):,}",
+                transform=ax.transAxes, ha="right", va="bottom", fontsize=6.5,
+                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.85))
+        ax.set_title(lab, loc="left", fontsize=7.5)
+        ax.set_xlabel("PPFD (µmol m⁻² s⁻¹)")
+        ax.grid(color=GRID, lw=0.4)
+        letter(ax, let)
+    axes[0].set_ylabel(f"GPP ({UNIT})")
+    axes[0].set_ylim(*np.nanpercentile(np.r_[d.gpp_study, d.gpp_dt], [0.5, 99.5]))
+    handles = [Line2D([], [], ls="none", marker="o", ms=4, color=INK, mec="white", mew=0.5),
+               Line2D([], [], color=INK, lw=1.0),
+               Line2D([], [], ls="none", marker=".", ms=5, color=MUTED)]
+    fig.legend(handles, ["median per 100 µmol bin", "rectangular-hyperbola fit", "half-hours (random 6000)"],
+               loc="upper center", bbox_to_anchor=(0.5, -0.02), ncol=3, fontsize=6.5)
+    save(fig, folder, stem)
+    s_, g_ = fits["gpp_study"], fits["gpp_dt"]
+    caps[stem] = (
+        f"Light response of GPP for PPFD ≥ {S.PPFD_MIN:g} {UNIT} (n = {s_['n']:,} half-hours each). (a) This study: GPP = "
+        f"R_eco(p) − NEE, built without light data: α = {s_['alpha']:.4f}, GPPmax = {s_['GPPmax']:.2f}, R² = {s_['R2']:.3f}. "
+        f"(b) FLUXNET GPP_DT: α = {g_['alpha']:.4f}, GPPmax = {g_['GPPmax']:.2f}, R² = {g_['R2']:.3f}. Grey = half-hours "
+        "(random 6000), points = bin medians, line = rectangular-hyperbola fit.")
+    return folder / f"{stem}.png"
+
+
 def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
     import shutil
     repo = find_repo(repo_arg)
@@ -625,11 +675,7 @@ def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
     _, caps["Fig1_wet_dry_concept"] = fig_c1(main_dir, stem="Fig1_wet_dry_concept")
     _, caps["Fig2_detection_concept"] = fig_c2(main_dir, stem="Fig2_detection_concept")
     how, ids_txt = composite_fixed(S, pul, reco, night_obs, caps, pulses, main_dir)
-    P.OUT_DIR = scratch                                     # fig6 writes its fit table under OUT_DIR/tables
-    try:
-        S.fig6(reco, f, caps)
-    finally:
-        P.OUT_DIR = real_out
+    light_response(S, reco, f, caps, main_dir)
     # appendix: the current Fig. 1-3, unchanged except for their names
     S.fig1(pul, reco, night_obs, caps)
     timeseries_yearly(S, pul, reco, f, night_obs, caps, app_dir)
@@ -637,8 +683,7 @@ def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
     has_sens = threshold_sensitivity(run_dir, app_dir, caps) is not None
     has_all = all_pulses(S, app_dir, caps) is not None
 
-    renames = {"Fig6_light_response": (main_dir, "Fig4_light_response"),
-               "Fig1_method": (app_dir, "FigA1_method_example"),
+    renames = {"Fig1_method": (app_dir, "FigA1_method_example"),
                "Fig3_model": (app_dir, "FigA3_model")}
     for old, (folder, new) in renames.items():
         for ext in ("png", "pdf"):
