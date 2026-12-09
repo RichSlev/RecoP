@@ -16,7 +16,7 @@ Writes to <run outputs>/<site>/figures_preview/ only (or --out <folder>):
              FigA2_timeseries          = current Fig. 2, panel (c) split by year
              FigA3_model               = current Fig. 3
              FigA4_threshold_sensitivity   rain trigger 2-10 mm: pulse-model skill, detection, pulse CO2, whole record
-             FigA5_all_pulses          every pulse on one page (from step 08)
+             FigA5_all_pulses          every pulse on one page (step 08's drawing, without FluxPulse)
   captions_preview.md
   index.html                every figure with its caption on one page (opened automatically on Windows)
 The current Fig. 5 (detection comparison with FluxPulse) is left out. Nothing is re-fitted: every figure is drawn
@@ -407,7 +407,10 @@ def threshold_sensitivity(run_dir: Path, folder: Path, caps: dict, stem="FigA4_t
            label="best on left-out pulses")
     a.set(ylabel="Pulse model R² (half-hourly)")
     a.set_title("Pulse model skill", loc="left")
-    a.legend(loc="best", fontsize=6.3)
+    lo_, hi_ = a.get_ylim()
+    a.set_yticks([v for v in a.get_yticks() if lo_ <= v <= hi_])     # no ticks in the legend headroom
+    a.set_ylim(lo_, hi_ + 0.65 * (hi_ - lo_))
+    a.legend(loc="upper left", fontsize=6.3)
     letter(a, "a")
     # (b) detection
     b.plot(x, s.candidates, "o-", color=MUTED, lw=1.0, ms=3.5, label="rain events")
@@ -418,6 +421,9 @@ def threshold_sensitivity(run_dir: Path, folder: Path, caps: dict, stem="FigA4_t
                    color=C_STUDY)
     b.set(ylabel="Number")
     b.set_title("Detection", loc="left")
+    lo_, hi_ = b.get_ylim()
+    b.set_yticks([v for v in b.get_yticks() if lo_ <= v <= hi_])     # no ticks in the legend headroom
+    b.set_ylim(lo_, hi_ + 0.45 * (hi_ - lo_))
     b.legend(loc="upper right", fontsize=6.3)
     letter(b, "b")
     # (c) pulse CO2
@@ -431,7 +437,7 @@ def threshold_sensitivity(run_dir: Path, folder: Path, caps: dict, stem="FigA4_t
         d.plot(x, s.wr_nightly_R2_reco_nt, "o-", color=C_BASE, lw=1.0, ms=3.5, label="Reichstein 2005")
     d.set(ylabel="Whole record R² (nightly means)", xlabel="Rain trigger (mm in 6 h)", ylim=(0, 1))
     d.set_title("Whole record", loc="left")
-    d.legend(loc="upper right", fontsize=6.3)
+    d.legend(loc="best", fontsize=6.3)
     letter(d, "d")
     for ax in (a, b, c, d):
         mark(ax)
@@ -454,7 +460,9 @@ def timeseries_yearly(S, pul, reco, f, night_obs, caps, folder, stem="FigA2_time
     """Step 14's whole-record figure with panel (c) split into one small panel per year."""
     import pandas as pd
     M = S.M
-    years = list(range(f.index.min().year, f.index.max().year + 1))
+    nm = S.nightly(night_obs)
+    nr = S.nightly(reco.RECO_P.where(reco[M.NIGHT] == 1))
+    years = [y for y in range(f.index.min().year, f.index.max().year + 1) if nm.loc[str(y)].notna().any()]
     ncol = 4
     nrow = int(np.ceil(len(years) / ncol))
     fig = plt.figure(figsize=(17 * CM, (8 + 3.6 * nrow) * CM))
@@ -492,8 +500,6 @@ def timeseries_yearly(S, pul, reco, f, night_obs, caps, folder, stem="FigA2_time
         for r in pul.itertuples():
             a.axvspan(r.pulse_active_start, r.pulse_active_end, color=C_STUDY, alpha=0.18, lw=0)
     # (c) nightly means, one panel per year
-    nm = S.nightly(night_obs)
-    nr = S.nightly(reco.RECO_P.where(reco[M.NIGHT] == 1))
     both = pd.concat([nm, nr]).dropna()
     lo, hi = (np.nanpercentile(both, 0.5), np.nanpercentile(both, 99.8)) if len(both) else (0, 1)
     pad = 0.08 * (hi - lo)
@@ -514,8 +520,6 @@ def timeseries_yearly(S, pul, reco, f, night_obs, caps, folder, stem="FigA2_time
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%b"))
         ax.tick_params(labelsize=6.3)
         ax.set_title(str(y), loc="left", fontsize=7)
-        if nm.loc[sl].notna().sum() == 0:
-            ax.text(0.5, 0.5, "no measured nights", transform=ax.transAxes, ha="center", fontsize=6.3, color=MUTED)
         if k % ncol:
             plt.setp(ax.get_yticklabels(), visible=False)
         else:
@@ -538,7 +542,8 @@ def timeseries_yearly(S, pul, reco, f, night_obs, caps, folder, stem="FigA2_time
     caps[stem] = (
         f"Whole record, {f.index.min():%Y}–{f.index.max():%Y}. (a) Daily gauge rain and the antecedent deficit clock D. "
         "(b) Daily mean shallow soil water and soil temperature. (c) Nightly mean measured night-time NEE (QC 0, nights "
-        f"with ≥ {M.NIGHT_MIN_OBS} measured half-hours) and nightly mean R_eco(p), one panel per year. Shading: the "
+        f"with ≥ {M.NIGHT_MIN_OBS} measured half-hours) and nightly mean R_eco(p), one panel per year with measured "
+        "nights. Shading: the "
         f"{len(pul)} pulse windows.")
 
 
@@ -560,23 +565,40 @@ def model_with_clear_legends(S, reco, base, spec, curves, caps):
         matplotlib.axes.Axes.legend = orig
 
 
-def all_pulses(run_dir: Path, folder: Path, caps: dict, stem="FigA5_all_pulses"):
-    """Every pulse on one page (made by step 08)."""
-    import shutil
-    src = run_dir / "pulse_figures" / "all_pulses.png"
-    if not src.exists():
-        print(f"  ! {src} not found: all-pulses figure skipped (run step 08 first)")
-        return None
-    for ext in ("png", "pdf"):
-        if src.with_suffix(f".{ext}").exists():
-            shutil.copy2(src.with_suffix(f".{ext}"), folder / f"{stem}.{ext}")
-    print(f"Saved {stem}")
-    caps[stem] = ("Every pulse (step 08): R_eco(p) with that pulse left out of the fit, Reichstein 2005, FluxPulse and "
-                  "measured night-time NEE (QC 0, points); shading between R_eco(p) and Reichstein 2005 = respiration "
-                  "missed by Reichstein 2005; grey bands = night; pink = pulse window; title = pulse, rain onset and "
-                  "pulse CO2.")
+def all_pulses(S14, folder: Path, caps: dict, stem="FigA5_all_pulses"):
+    """Every pulse on one page, drawn with step 08's own plotting code but without FluxPulse."""
+    m08 = S14.load_step("step08_preview", "08_pulse_figures.py")
+    m08.SHOW_FLUXPULSE = False
+    with matplotlib.rc_context():
+        r, pul = m08.load()
+        n = len(pul)
+        if n == 0:
+            print("  ! no pulses: all-pulses figure skipped")
+            return None
+        ncol = min(m08.GRID_COLS, n)
+        nrow = int(np.ceil(n / ncol))
+        m08.S.apply_style(0.8)
+        fig, axs = plt.subplots(nrow, ncol, figsize=(17 * CM, 4.0 * nrow * CM + 1.0), squeeze=False)
+        for ax, p in zip(axs.ravel(), pul.itertuples()):
+            m08.draw(None, ax, r, p, compact=True)
+            lo, hi = ax.get_xlim()
+            days = np.arange(np.ceil(lo / 24), np.floor(hi / 24) + 1)
+            days = days[days % 2 == 0]
+            ax.set_xticks(days * 24)
+            ax.set_xticklabels([f"{int(k)}".replace("-", "−") for k in days])
+        for ax in axs.ravel()[n:]:
+            ax.axis("off")
+        fig.supylabel("CO$_2$ flux (µmol m$^{-2}$ s$^{-1}$)", fontsize=7)
+        fig.supxlabel("Days since rain onset (0 = SOP)", fontsize=7, y=0.045)
+        hs, ls = m08.legend_items(r, band=False)
+        fig.legend(hs, ls, loc="lower center", ncol=len(ls), fontsize=6, frameon=False, bbox_to_anchor=(0.5, 0.0))
+        fig.tight_layout(rect=(0, 0.06, 1, 1))
+        save(fig, folder, stem)
+    caps[stem] = ("Every pulse: R_eco(p) with that pulse left out of the fit, Reichstein 2005 and measured night-time "
+                  "NEE (QC 0, points); shading between R_eco(p) and Reichstein 2005 = respiration missed by Reichstein "
+                  "2005; grey bands = night; pink = pulse window (dashed lines: SOP and EOP); title = pulse, rain onset "
+                  "and missed CO2 (g C m-2).")
     return folder / f"{stem}.png"
-
 
 def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
     import shutil
@@ -613,7 +635,7 @@ def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
     timeseries_yearly(S, pul, reco, f, night_obs, caps, app_dir)
     model_with_clear_legends(S, reco, base, spec, curves, caps)
     has_sens = threshold_sensitivity(run_dir, app_dir, caps) is not None
-    has_all = all_pulses(run_dir, app_dir, caps) is not None
+    has_all = all_pulses(S, app_dir, caps) is not None
 
     renames = {"Fig6_light_response": (main_dir, "Fig4_light_response"),
                "Fig1_method": (app_dir, "FigA1_method_example"),
