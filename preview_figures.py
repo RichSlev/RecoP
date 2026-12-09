@@ -15,6 +15,7 @@ Writes to <run outputs>/<site>/figures_preview/ only (or --out <folder>):
   appendix/  FigA1_method_example      = current Fig. 1 (detection on one real pulse)
              FigA2_timeseries          = current Fig. 2
              FigA3_model               = current Fig. 3
+             FigA4_threshold_sensitivity   rain trigger 2-10 mm: pulse-model skill, detection, pulse CO2, whole record
   captions_preview.md
   index.html                every figure with its caption on one page (opened automatically on Windows)
 The current Fig. 5 (detection comparison with FluxPulse) is left out. Nothing is re-fitted: every figure is drawn
@@ -376,6 +377,79 @@ def composite_fixed(S, pul, reco, night_obs, caps, picks_wanted, folder):
     return how, ids_txt
 
 
+def threshold_sensitivity(run_dir: Path, folder: Path, caps: dict, stem="FigA4_threshold_sensitivity", used=5.0):
+    """Appendix: how the rain trigger changes detection and the pulse model (from step 13's outputs)."""
+    import pandas as pd
+    f = run_dir / "threshold_sensitivity" / "sensitivity_summary.csv"
+    if not f.exists():
+        print(f"  ! {f} not found: threshold sensitivity figure skipped (run step 13 first)")
+        return None
+    s = pd.read_csv(f).sort_values("threshold_mm")
+    x = s.threshold_mm.to_numpy(float)
+    best = float(s.loc[s.pulse_lopo_R2.idxmax(), "threshold_mm"])
+    fig, axs = plt.subplots(2, 2, figsize=(17 * CM, 11 * CM), gridspec_kw={"hspace": 0.55, "wspace": 0.3})
+    (a, b), (c, d) = axs
+
+    def mark(ax):
+        ax.axvspan(used - 0.35, used + 0.35, color=C_STUDY, alpha=0.10, lw=0, zorder=0)
+        ax.set_xticks(x)
+        ax.set_xticklabels([f"{v:g}" for v in x])
+        ax.set_xlim(x.min() - 0.8, x.max() + 0.8)
+        ax.grid(axis="y", color=GRID, lw=0.4)
+        ax.set_axisbelow(True)
+
+    # (a) the pulse model: skill on pulses it was fitted to and on pulses left out
+    a.plot(x, s.pulse_R2, "o-", color=C_STUDY, lw=1.2, ms=4, label="fitted pulses (in-sample)")
+    a.plot(x, s.pulse_lopo_R2, "o--", color=C_STUDY, lw=1.2, ms=4, mfc="white", label="pulse left out of the fit")
+    bi = s.pulse_lopo_R2.idxmax()
+    a.plot(best, s.loc[bi, "pulse_lopo_R2"], "o", ms=9, mfc="none", mec=INK, mew=0.8)
+    a.annotate("best", (best, s.loc[bi, "pulse_lopo_R2"]), xytext=(8, -12), textcoords="offset points",
+               fontsize=6.5, color=INK)
+    a.set(ylabel="Pulse model R² (half-hourly)")
+    a.set_title("Pulse model skill", loc="left")
+    a.legend(loc="lower center", fontsize=6.3)
+    letter(a, "a")
+    # (b) detection
+    b.plot(x, s.candidates, "o-", color=MUTED, lw=1.0, ms=3.5, label="rain events")
+    b.plot(x, s.pass_dryness, "s-", color=C_BASE, lw=1.0, ms=3.5, label="pass dryness test")
+    b.plot(x, s.pulses, "^-", color=C_STUDY, lw=1.2, ms=4.5, label="confirmed pulses")
+    for xi, n in zip(x, s.pulses):
+        b.annotate(f"{int(n)}", (xi, n), xytext=(0, 5), textcoords="offset points", ha="center", fontsize=6.3,
+                   color=C_STUDY)
+    b.set(ylabel="Number")
+    b.set_title("Detection", loc="left")
+    b.legend(loc="upper right", fontsize=6.3)
+    letter(b, "b")
+    # (c) pulse CO2
+    c.plot(x, s.pulse_CO2_gC_m2, "o-", color=C_STUDY, lw=1.2, ms=4)
+    c.set(ylabel="Pulse CO$_2$ above B$_{mc}$ (g C m$^{-2}$)", xlabel="Rain trigger (mm in 6 h)")
+    c.set_title("Pulse CO$_2$, all pulses", loc="left")
+    letter(c, "c")
+    # (d) whole record
+    d.plot(x, s.wr_nightly_R2_unseen, "o-", color=C_STUDY, lw=1.2, ms=4, label="R$_{eco}$(p), pulse left out")
+    if "wr_nightly_R2_reco_nt" in s:
+        d.plot(x, s.wr_nightly_R2_reco_nt, "o-", color=C_BASE, lw=1.0, ms=3.5, label="Reichstein 2005")
+    d.set(ylabel="Whole record R² (nightly means)", xlabel="Rain trigger (mm in 6 h)", ylim=(0, 1))
+    d.set_title("Whole record", loc="left")
+    d.legend(loc="upper right", fontsize=6.3)
+    letter(d, "d")
+    for ax in (a, b, c, d):
+        mark(ax)
+    d.text(used, 0.97, f"{used:g} mm\n(used)", transform=d.get_xaxis_transform(), ha="center", va="top",
+           fontsize=6.3, color=C_STUDY)
+    save(fig, folder, stem)
+    r = s.set_index("threshold_mm")
+    others = ", ".join(f"{v:g} mm {r.loc[v, 'pulse_lopo_R2']:.2f}" for v in x if v != used)
+    caps[stem] = (
+        f"Sensitivity to the rain trigger (pipeline rerun at {', '.join(f'{v:g}' for v in x)} mm in 6 h; shading = "
+        f"{used:g} mm, used in the paper). (a) Half-hourly R² of the pulse model inside pulse windows, on the pulses "
+        f"it was fitted to and with each pulse left out; on left-out pulses it is highest at {best:g} mm "
+        f"({r.loc[best, 'pulse_lopo_R2']:.2f}; {others}). (b) Rain events, events passing the dryness test and "
+        f"confirmed pulses. (c) Pulse CO₂ above the moisture-corrected baseline B_mc, summed over all pulses. "
+        f"(d) Whole-record R² of nightly means for R_eco(p) (pulse left out) and Reichstein 2005.")
+    return folder / f"{stem}.png"
+
+
 def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
     import shutil
     repo = find_repo(repo_arg)
@@ -410,6 +484,7 @@ def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
     S.fig1(pul, reco, night_obs, caps)
     S.fig2(pul, reco, f, night_obs, caps)
     S.fig3(reco, base, spec, curves, caps)
+    has_sens = threshold_sensitivity(run_dir, app_dir, caps) is not None
 
     renames = {"Fig6_light_response": (main_dir, "Fig4_light_response"),
                "Fig1_method": (app_dir, "FigA1_method_example"),
@@ -427,7 +502,7 @@ def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
         caps[k] = caps.pop(k)
 
     order = ["Fig1_wet_dry_concept", "Fig2_detection_concept", "Fig3_composite", "Fig4_light_response",
-             "FigA1_method_example", "FigA2_timeseries", "FigA3_model"]
+             "FigA1_method_example", "FigA2_timeseries", "FigA3_model", "FigA4_threshold_sensitivity"]
     text = [f"# Figure preview - {P.SITE_ID}", "",
             "Proposed layout. Main: Fig. 1-4. Appendix: the current Fig. 1-3 as A1-A3 (the other appendix figures "
             "would be renumbered after these). The current Fig. 5 (detection comparison) is dropped.",
@@ -443,10 +518,10 @@ def run_preview(repo_arg=None, out_arg=None, pulses=FIG3_PULSES):
         print(f"  {m}")
     expected = {"main/Fig1_wet_dry_concept.png", "main/Fig2_detection_concept.png", "main/Fig3_composite.png",
                 "main/Fig4_light_response.png", "appendix/FigA1_method_example.png", "appendix/FigA2_timeseries.png",
-                "appendix/FigA3_model.png"}
+                "appendix/FigA3_model.png"} | ({"appendix/FigA4_threshold_sensitivity.png"} if has_sens else set())
     missing = expected - set(made)
     untouched = not (run_dir / "figures" / "main" / "Fig1_wet_dry_concept.png").exists()
-    print(f"\n{'PASS' if not missing else 'FAIL'}  all 7 figures written" + (f" (missing: {sorted(missing)})" if missing else ""))
+    print(f"\n{'PASS' if not missing else 'FAIL'}  all {len(expected)} figures written" + (f" (missing: {sorted(missing)})" if missing else ""))
     print(f"{'PASS' if untouched else 'FAIL'}  run's own figures/ folder not written to")
     import html
     rows = [f"<h1>Figure preview - {html.escape(P.SITE_ID)}</h1>", "<h2>Main text</h2>"]
