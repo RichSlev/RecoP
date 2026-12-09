@@ -29,18 +29,18 @@ Everything goes to `<OUTPUT_DIR>/<SITE_ID>/`. Open `report.html` first: it shows
 
 | File | Shows |
 |---|---|
-| `main/Fig1_method` | Detection and partitioning on one real pulse: rain trigger, deficit clock, ET evidence, R_eco(p) |
-| `main/Fig2_timeseries` | Whole record: rain + deficit, soil water + temperature, nightly NEE vs R_eco(p) |
-| `main/Fig3_model` | Baseline responses with 95% bands; soil water in windows vs training; g(R) and f(t) |
-| `main/Fig4_composite` | All pulses aligned on rain onset + three single pulses |
-| `main/Fig5_detection_comparison` | This method's pulses vs FluxPulse windows *(FluxPulse only)* |
-| `main/Fig6_light_response` | GPP (R_eco − NEE, no light used) vs FLUXNET GPP_DT |
-| `appendix/FigA1_all_pulses` | Every pulse, R_eco(p) (pulse left out) vs Reichstein 2005 (from step 08) |
-| `appendix/FigA2_pulse_pages.pdf` | One page per pulse: rain, soil water, R_eco(p) with 95% band, Reichstein 2005, NEE |
-| `appendix/FigA3_timeseries_by_year` | Nightly means, one panel per year |
-| `appendix/FigA4_nightly_skill` | Measured vs modelled nightly means, every method on the same nights |
-| `appendix/FigB1_threshold_sensitivity` | Rain trigger 2–10 mm / 6 h: detection, skill, pulse CO₂ |
-| `appendix/FigS1_decay_comparison` | Decay comparison with FluxPulse *(FluxPulse only)* |
+| `main/Fig1_wet_dry_concept` | Rain split into wet and dry periods by the trigger (schematic) |
+| `main/Fig2_detection_concept` | Detection (rain trigger, antecedent dryness, ET confirmation) and partitioning (schematic) |
+| `main/Fig3_composite` | All pulses aligned on rain onset + three single pulses (`site_config.FIGURE_PULSES`) |
+| `main/Fig4_light_response` | GPP (R_eco(p) − NEE, no light used) vs FLUXNET GPP_DT |
+| `appendix/FigA1_method_example` | Detection and partitioning on one real pulse: rain trigger, deficit clock, ET evidence, R_eco(p) |
+| `appendix/FigA2_timeseries` | Whole record: rain + deficit, soil water + temperature; nightly NEE vs R_eco(p), one panel per year |
+| `appendix/FigA3_model` | Baseline responses with 95% bands; soil water in windows vs training; g(R) and f(t) |
+| `appendix/FigA4_all_pulses` | Every pulse, R_eco(p) (pulse left out) vs Reichstein 2005 (from step 08) |
+| `appendix/FigA5_nightly_skill` | Measured vs modelled nightly means, every method on the same nights |
+| `appendix/FigB1_threshold_sensitivity` | Rain trigger 2–10 mm / 6 h: pulse-model skill, detection, pulse CO₂, whole record |
+| `supplement/FigS1_decay_comparison` | Decay comparison with FluxPulse *(FluxPulse only)* |
+| `supplement/FigS2_pulse_pages.pdf` | One page per pulse: rain, soil water, R_eco(p) with 95% band, Reichstein 2005, NEE |
 
 ## Tables (`tables/`, CSV)
 

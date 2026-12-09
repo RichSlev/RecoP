@@ -282,18 +282,20 @@ def main():
         k.append(kpi("Pulse CO₂ above B_mc, all pulses (g C m⁻²)", f"{a['pulse_CO2_gC_m2']:.0f}"
                      + (f" <small>[{a['ci_2.5']:.0f}–{a['ci_97.5']:.0f}]</small>" if "ci_2.5" in a else "")))
 
-    pulse_links = " ".join(f'<a href="figures/appendix/pulses/pulse_{int(i):02d}.png">P{int(i)}</a>' for i in pul.pulse_id)
+    pulse_links = " ".join(f'<a href="figures/supplement/pulses/pulse_{int(i):02d}.png">P{int(i)}</a>' for i in pul.pulse_id)
     fp_text = OUT / "method_comparison" / "method_comparison_report.txt"
     sections = [
         ("data", "1. Site and data", f"<pre>{html.escape(check)}</pre>"),
         ("detect", "2. Pulse detection (rain and ET only; NEE never used)",
-         "<h3>Event funnel</h3>" + tbl(t2) + fig("figures/main/Fig1_method.png", caps, "Fig1_method")
-         + "<h3>Table 1. Pulse inventory</h3>" + tbl(t1) + fig("figures/main/Fig2_timeseries.png", caps, "Fig2_timeseries")),
+         fig("figures/main/Fig1_wet_dry_concept.png", caps, "Fig1_wet_dry_concept")
+         + fig("figures/main/Fig2_detection_concept.png", caps, "Fig2_detection_concept")
+         + "<h3>Event funnel</h3>" + tbl(t2) + fig("figures/appendix/FigA1_method_example.png", caps, "FigA1_method_example")
+         + "<h3>Table 1. Pulse inventory</h3>" + tbl(t1) + fig("figures/appendix/FigA2_timeseries.png", caps, "FigA2_timeseries")),
         ("model", "3. The model: R_eco(p) = B_mc + g(R) · f(t)",
          "<p>Inside pulse windows <code>R_eco(p) = B_mc + g(R)·f(t)</code>; the baseline everywhere else. "
          "B_mc is the baseline with soil water held at its pre-rain level (moisture corrected), g(R) the pulse size "
          "from gauge rain since onset, f(t) the time course since rain onset. NEE is only the response.</p>"
-         "<h3>Table 3. Model</h3>" + tbl(t3) + fig("figures/main/Fig3_model.png", caps, "Fig3_model")),
+         "<h3>Table 3. Model</h3>" + tbl(t3) + fig("figures/appendix/FigA3_model.png", caps, "FigA3_model")),
         ("skill", "4. Skill on measured night-time NEE",
          "<h3>Nightly-mean R², each method on its own nights (step 06)</h3>" + tbl(sk.drop(columns="column").round(3))
          + '<figure><img src="skill/skill_nightly.png" alt="skill"></figure>'
@@ -301,7 +303,7 @@ def main():
          "never used to fit or score). Pulse unseen = each pulse predicted by a fit without it; fully out-of-sample = "
          "in addition, the baseline with 10-day blocks left out.</p>"
          "<h3>Table 4. Skill</h3>" + tbl(t4) + ("<h3>Table 4b. Bootstrap differences (step 09)</h3>" + tbl(t4b) if t4b is not None else "")
-         + "<h3>Table 5. Per pulse</h3>" + tbl(t5) + fig("figures/appendix/FigA4_nightly_skill.png", caps, "FigA4_nightly_skill")),
+         + "<h3>Table 5. Per pulse</h3>" + tbl(t5) + fig("figures/appendix/FigA5_nightly_skill.png", caps, "FigA5_nightly_skill")),
         ("carbon", "5. Carbon missed by Reichstein 2005",
          (tbl(mcs.round(2)) + tbl(read_csv(PATHS["carbon_dir"] / "missed_by_year.csv"))
           + '<figure><img src="missed_carbon/missed_per_pulse.png" alt="missed carbon"></figure>'
@@ -311,16 +313,15 @@ def main():
          "<p>Every pulse, R_eco(p) (that pulse left out of the fit) against Reichstein 2005: "
          + " ".join(f'<a href="pulse_figures/pulse_{int(i):02d}.png">P{int(i)}</a>' for i in pul.pulse_id)
          + ' · <a href="pulse_figures/pulse_pages.pdf">all, one page each</a></p>'
-         + fig("figures/main/Fig4_composite.png", caps, "Fig4_composite")
-         + fig("figures/appendix/FigA1_all_pulses.png", caps, "FigA1_all_pulses")
-         + f'<p>One page per pulse: <a href="figures/appendix/FigA2_pulse_pages.pdf">FigA2_pulse_pages.pdf</a> · {pulse_links}</p>'
-         + fig("figures/appendix/FigA3_timeseries_by_year.png", caps, "FigA3_timeseries_by_year")),
+         + fig("figures/main/Fig3_composite.png", caps, "Fig3_composite")
+         + fig("figures/appendix/FigA4_all_pulses.png", caps, "FigA4_all_pulses")
+         + f'<p>One page per pulse: <a href="figures/supplement/FigS2_pulse_pages.pdf">FigS2_pulse_pages.pdf</a> · {pulse_links}</p>'),
         ("gpp", "7. GPP check (light response, no light data used)",
-         fig("figures/main/Fig6_light_response.png", caps, "Fig6_light_response")
+         fig("figures/main/Fig4_light_response.png", caps, "Fig4_light_response")
          + tbl(read_csv(TAB / "Table_light_response_fits.csv"))),
         ("fluxpulse", "8. Comparison with FluxPulse (Nguyen et al., 2025)",
-         (fig("figures/main/Fig5_detection_comparison.png", caps, "Fig5_detection_comparison")
-          + fig("figures/appendix/FigS1_decay_comparison.png", caps, "FigS1_decay_comparison")
+         (fig("method_comparison/Figure_3_detection_comparison.png", caps, "Fig_detection_comparison")
+          + fig("figures/supplement/FigS1_decay_comparison.png", caps, "FigS1_decay_comparison")
           + tbl(read_csv(TAB / "TableS1_decay_comparison.csv"))
           + (f"<details><summary>Full comparison report (step 11)</summary><pre>{html.escape(fp_text.read_text(encoding='utf-8'))}</pre></details>"
              if fp_text.exists() else "")) if P.HAS_FLUXPULSE else "<p>Skipped: site_config.COMPARE_NGUYEN = False.</p>"),

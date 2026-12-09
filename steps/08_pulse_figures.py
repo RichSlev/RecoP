@@ -8,7 +8,7 @@ Each figure covers SOP - PRE_H to EOP + POST_H:
                measured night-time NEE (QC 0) as dots
                shaded: R_eco(p) above Reichstein 2005 = "missed by Reichstein 2005" (its total in the title)
                grey bands: night; pink: the pulse window
-               optional: moisture corrected B_mc (SHOW_BASELINE), FluxPulse (when COMPARE_NGUYEN), 95% band
+               optional: moisture corrected B_mc (SHOW_BASELINE), FluxPulse (SHOW_FLUXPULSE), 95% band
 Daytime R_eco(p) is the night-trained pulse term carried through the day (step 05); the dots are night only.
 
 Writes <outputs>/<site>/pulse_figures/:
@@ -37,7 +37,7 @@ from recop.skill import fluxpulse_series  # noqa: E402
 PRE_H, POST_H = 24, 12          # hours shown before SOP and after EOP
 SHOW_BASELINE = False           # dashed moisture corrected B_mc
 SHOW_BAND = True                # 95% band of R_eco(p) (if step 05 made it)
-SHOW_FLUXPULSE = True           # FluxPulse line when site_config.COMPARE_NGUYEN = True
+SHOW_FLUXPULSE = False          # True = also draw FluxPulse (needs site_config.COMPARE_NGUYEN = True)
 GRID_COLS = 4
 
 
@@ -162,12 +162,18 @@ def main():
     fig, axs = plt.subplots(nrow, ncol, figsize=(17 / 2.54, 4.0 * nrow / 2.54 + 1.0), squeeze=False)
     for ax, p in zip(axs.ravel(), pul.itertuples()):
         draw(None, ax, r, p, compact=True)
+        lo, hi = ax.get_xlim()                       # whole days, every second day, one shared label
+        days = np.arange(np.ceil(lo / 24), np.floor(hi / 24) + 1)
+        days = days[days % 2 == 0]
+        ax.set_xticks(days * 24)
+        ax.set_xticklabels([f"{int(k)}".replace("-", "−") for k in days])
     for ax in axs.ravel()[n:]:
         ax.axis("off")
     fig.supylabel("CO$_2$ flux (µmol m$^{-2}$ s$^{-1}$)", fontsize=7)
+    fig.supxlabel("Days since rain onset (0 = SOP)", fontsize=7, y=0.045)
     hs, ls = legend_items(r, band=False)
-    fig.legend(hs, ls, loc="lower center", ncol=3, fontsize=6, frameon=False, bbox_to_anchor=(0.5, 0.0))
-    fig.tight_layout(rect=(0, 0.04 + 0.02 * (len(ls) > 3), 1, 1))
+    fig.legend(hs, ls, loc="lower center", ncol=len(ls), fontsize=6, frameon=False, bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     S.save_png(fig, PATHS["reco_pulses_png"], 600, pdf=True)
 
     t = pd.DataFrame(rows)
