@@ -2,16 +2,20 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "RecoP: pulse-aware ecosystem respiration for eddy-covariance flux partitioning"
 version: 1.0.0
-date-released: 2026-11-30
+date-released: 2026-12-10
 authors:
   - family-names: Slevin
     given-names: Richard
+    affiliation: "The University of Melbourne, Australia; Agroscope, Switzerland"
   - family-names: Odongo
     given-names: Vincent
+    affiliation: "International Livestock Research Institute (ILRI), Kenya"
   - family-names: Leitner
     given-names: Sonja
+    affiliation: "International Livestock Research Institute (ILRI), Kenya"
   - family-names: Merbold
     given-names: Lutz
+    affiliation: "Agroscope, Switzerland; International Livestock Research Institute (ILRI), Kenya"
 license: MIT
 repository-code: "https://github.com/RichSlev/RecoP"
 keywords:

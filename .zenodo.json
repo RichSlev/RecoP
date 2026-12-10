@@ -1,0 +1,37 @@
+{
+  "upload_type": "software",
+  "title": "RecoP: pulse-aware ecosystem respiration for eddy-covariance flux partitioning",
+  "description": "<p>RecoP is an open-source Python pipeline that models rainfall-induced respiration pulses (the Birch effect) in eddy-covariance flux partitioning. Pulse windows are detected from gauge rainfall and evapotranspiration only; NEE is never used to find or time a pulse. Ecosystem respiration is modelled as R<sub>eco(p)</sub> = B<sub>mc</sub> + g(R)&middot;f(t) inside pulse windows and as a soil temperature and soil water baseline elsewhere, fitted to measured nighttime NEE and scored on pulses withheld from fitting.</p><p>RecoP runs from a FLUXNET FULLSET file with the site code as its only setting and writes every number, table and figure of the accompanying paper, including the rain-trigger sensitivity analysis and an optional comparison with FluxPulse (Nguyen et al., 2025).</p>",
+  "creators": [
+    {
+      "name": "Slevin, Richard",
+      "affiliation": "School of Agriculture, Food and Ecosystem Sciences, The University of Melbourne, Australia; Integrative Agroecology Group, Agroscope, Switzerland"
+    },
+    {
+      "name": "Odongo, Vincent",
+      "affiliation": "Mazingira Centre, International Livestock Research Institute (ILRI), Kenya"
+    },
+    {
+      "name": "Leitner, Sonja",
+      "affiliation": "Mazingira Centre, International Livestock Research Institute (ILRI), Kenya"
+    },
+    {
+      "name": "Merbold, Lutz",
+      "affiliation": "Integrative Agroecology Group, Agroscope, Switzerland; Mazingira Centre, International Livestock Research Institute (ILRI), Kenya"
+    }
+  ],
+  "keywords": [
+    "eddy covariance",
+    "flux partitioning",
+    "ecosystem respiration",
+    "Birch effect",
+    "rain pulses",
+    "drylands",
+    "savanna",
+    "FLUXNET",
+    "generalised additive model"
+  ],
+  "license": "MIT",
+  "access_right": "open",
+  "language": "eng"
+}

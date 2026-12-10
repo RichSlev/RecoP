@@ -95,8 +95,8 @@ The FLUXNET data are not redistributed here. KE-Kpt: FLUXNET FULLSET half-hourly
 
 ## Citation
 
-If you use RecoP, please cite the software (`CITATION.cff`) and:
-Slevin, R., Odongo, V., Leitner, S., Merbold, L. *Modelling rainfall-induced respiration pulses across East African savannas* (in preparation).
+If you use RecoP, please cite the software (`CITATION.cff`; every release is archived on Zenodo with its own DOI) and:
+Slevin, R., Odongo, V., Leitner, S., Merbold, L. *R<sub>eco(p)</sub>: a pulse-aware ecosystem respiration model for eddy-covariance flux partitioning in East African semi-arid savannas* (in preparation).
 
 ## Licence
 
