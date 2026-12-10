@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "RecoP: pulse-aware ecosystem respiration for eddy-covariance flux partitioning"
 version: 1.0.0
-date-released: 2026-11-30
+date-released: 2026-12-10
 authors:
   - family-names: Slevin
     given-names: Richard

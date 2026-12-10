@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased: figure layout for the manuscript
+## 1.0.0 (10 Dec 2026)
+
+### Figure layout for the manuscript
 
 Figures only; every number, table and CSV is unchanged.
 
@@ -15,7 +17,7 @@ Figures only; every number, table and CSV is unchanged.
   `method_comparison/`) and the by-year time series (now panel A2c).
 - Step 08: FluxPulse no longer drawn on the pulse figures (`SHOW_FLUXPULSE = False`); all-pulses page in whole days.
 
-## 1.0.0 (unreleased)
+### FluxPulse inputs and window rule
 
 Results for R_eco(p), Reichstein 2005, detection, missed carbon, GPP and the sensitivity analysis are unchanged
 (`tests/verify_same_results.py`). Only the FluxPulse comparison changes.
