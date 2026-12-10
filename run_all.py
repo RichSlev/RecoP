@@ -11,6 +11,8 @@ Results: <OUTPUT_DIR>/<SITE_ID>/  - open report.html first.
   04 baseline (B_mc)            13 sensitivity to the rain trigger (slowest)
   05 R_eco(p) pulse term        14 figures, 15 tables + report.html
 
+Figures for the paper, in manuscript order with captions: <OUTPUT_DIR>/<SITE_ID>/figures/manuscript/ (written by step 14).
+
 Restart from a later step (earlier outputs must exist): set ONLY_FROM, e.g. "05_".
 Leave a step out: add its file name to SKIP. Quick test run: set the environment variable RECOP_FAST=1.
 """

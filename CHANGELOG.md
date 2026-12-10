@@ -14,7 +14,8 @@ Figures only; every number, table and CSV is unchanged.
 - Removed from the figure set: the FluxPulse detection-comparison figure (step 11 still writes it to
   `method_comparison/`) and the by-year time series (now panel A2c).
 - `tools/collect_manuscript_figures.py`: copies the main-text and appendix figures (PNG + PDF) into
-  `figures/manuscript/` in manuscript order (01_Fig1 ... 10_FigB1), with their captions.
+  `figures/manuscript/` in manuscript order (01_Fig1 ... 10_FigB1), with their captions. Step 14 runs it at the
+  end of every run, for any site.
 - Step 08: FluxPulse no longer drawn on the pulse figures (`SHOW_FLUXPULSE = False`); all-pulses page in whole days.
 
 ## 1.0.0 (unreleased)

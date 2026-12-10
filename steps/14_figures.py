@@ -18,6 +18,8 @@ Writes PNG (600 dpi) + PDF, 17 cm wide, to <outputs>/<site>/figures/:
     FigS1_decay_comparison   (from step 12, FluxPulse only)
     FigS2_pulse_pages.pdf    one page per pulse, day and night, with rain, soil water and the 95% band
   captions.md                every caption with the numbers of this run
+  manuscript/                the main-text and appendix figures in manuscript order (01_Fig1 ... 10_FigB1),
+                             PNG + PDF, with captions.md (tools/collect_manuscript_figures.py, run at the end)
 """
 from __future__ import annotations
 
@@ -997,6 +999,18 @@ def main() -> None:
     (FIG_DIR / "captions.md").write_text("\n".join(text), encoding="utf-8")
     (FIG_DIR / "captions.json").write_text(json.dumps(caps, indent=1, ensure_ascii=False), encoding="utf-8")
     print("Saved figures/captions.md")
+    collect_manuscript_figures()
+
+
+def collect_manuscript_figures() -> None:
+    """Copy the main-text and appendix figures, in manuscript order, with their captions, to
+    figures/manuscript/ (tools/collect_manuscript_figures.py). A missing figure is reported, not fatal."""
+    tool = HERE.parent / "tools" / "collect_manuscript_figures.py"
+    spec = importlib.util.spec_from_file_location("collect_manuscript_figures", tool)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    print()
+    mod.main(run_arg=str(P.OUT_DIR))
 
 
 if __name__ == "__main__":
